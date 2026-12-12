@@ -37,10 +37,6 @@ export function getConfig() {
   return current
 }
 
-export function hasLastfm() {
-  return Boolean(process.env.LASTFM_API_KEY && getConfig().lastfm.username)
-}
-
 // the bits the browser is allowed to see
 export function publicConfig() {
   const config = getConfig()
@@ -48,11 +44,6 @@ export function publicConfig() {
     profile: config.profile,
     home: config.home,
     discord: { userId: config.discord.userId || null },
-    music: {
-      enabled: hasLastfm(),
-      username: config.lastfm.username || null,
-      period: config.lastfm.period
-    },
     socials: config.socials,
     theme: config.theme
   }

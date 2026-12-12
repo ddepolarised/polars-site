@@ -31,7 +31,13 @@ export interface Site {
     hour12: boolean
   }
   discord: { userId: string | null }
-  music: { enabled: boolean; username: string | null; period: string }
+  music: {
+    enabled: boolean
+    nowPlaying: boolean
+    service: string | null
+    profileUrl: string | null
+    periodLabel: string | null
+  }
   socials: Social[]
   theme: Theme
 }
@@ -55,8 +61,14 @@ export interface TopItem {
 }
 
 export interface MusicOverview {
+  now: Track | null
   recent: Track[]
-  stats: { streams: number; tracks: number; albums: number; artists: number; since: number | null }
+  stats: { streams: number; tracks: number; albums: number; artists: number }
+}
+
+export interface TopList {
+  label: string
+  items: TopItem[]
 }
 
 export interface Stat {

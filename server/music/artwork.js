@@ -1,6 +1,6 @@
-import { cached } from './cache.js'
+import { cached } from '../cache.js'
 
-// last.fm stopped serving artist photos years ago and most track images are
+// neither service has artist photos and plenty of tracks have no cover
 // the same grey star, so we ask deezer instead. no key needed
 
 const DAY = 60 * 60 * 24

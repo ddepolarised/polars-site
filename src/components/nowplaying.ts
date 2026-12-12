@@ -7,11 +7,21 @@ export function bars(playing: boolean) {
   return `<span class="bars${playing ? ' is-playing' : ''}" aria-hidden="true">${'<i></i>'.repeat(5)}</span>`
 }
 
+const emptyCover = () => `<span class="cover-empty">${icon('music')}</span>`
+
 export function cover(src: string | null, alt = '') {
-  return src
-    ? `<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async" />`
-    : `<span class="cover-empty">${icon('music')}</span>`
+  return src ? `<img class="cover" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async" />` : emptyCover()
 }
+
+// swap dead artwork links for the placeholder instead of a broken image icon
+document.addEventListener(
+  'error',
+  (event) => {
+    const img = event.target
+    if (img instanceof HTMLImageElement && img.classList.contains('cover')) img.outerHTML = emptyCover()
+  },
+  true
+)
 
 function cardHtml(track: Track) {
   const when = track.nowPlaying ? 'now playing' : track.playedAt ? `last played · ${timeAgo(track.playedAt)}` : ''
@@ -35,7 +45,7 @@ function cardHtml(track: Track) {
 export function mountNowPlaying(card: HTMLElement, signal: AbortSignal) {
   const load = async () => {
     try {
-      const track = await api<Track | null>('/music/now')
+      const { track } = await api<{ track: Track | null }>('/music/now')
       if (signal.aborted) return
       if (!track) {
         card.hidden = true

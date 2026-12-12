@@ -7,7 +7,11 @@
   },
   "home": {
     "buttons": [
-      { "label": "commissions", "icon": "briefcase", "href": "/more/commissions" }
+      {
+        "label": "commissions",
+        "icon": "briefcase",
+        "href": "/more/commissions"
+      }
     ],
     "timezone": "Europe/London",
     "hour12": false
@@ -15,14 +19,21 @@
   "discord": {
     "userId": ""
   },
-  "lastfm": {
+  "music": {
+    "service": "listenbrainz",
     "username": "",
-    "period": "1month"
+    "period": "month",
+    "spotifyFromDiscord": true
   },
   "socials": [],
   "theme": {
     "preset": "lilac",
-    "colors": ["#ffffff", "#f1e6ff", "#c08bff", "#7a2cf5"],
+    "colors": [
+      "#ffffff",
+      "#f1e6ff",
+      "#c08bff",
+      "#7a2cf5"
+    ],
     "accent": "#8f4bff",
     "tone": "auto",
     "motion": true

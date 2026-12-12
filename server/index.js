@@ -3,8 +3,8 @@ import http from 'node:http'
 import path from 'node:path'
 import { exec } from 'node:child_process'
 import express from 'express'
-import { root, publicConfig, hasLastfm } from './config.js'
-import { LastfmError, recentTracks, stats, top } from './lastfm.js'
+import { root, publicConfig } from './config.js'
+import { MusicError, musicInfo, nowPlaying, overview, top } from './music/index.js'
 import * as content from './content.js'
 import { iconSvg } from './icons.js'
 
@@ -25,7 +25,7 @@ const route = (handler) => async (req, res) => {
     if (result === null) return res.status(404).json({ error: 'not found' })
     res.json(result)
   } catch (err) {
-    const status = err instanceof LastfmError ? 502 : 500
+    const status = err instanceof MusicError ? 502 : 500
     console.error(`[${req.method} ${req.path}]`, err.message)
     res.status(status).json({ error: err.message })
   }
@@ -38,20 +38,11 @@ api.use((req, res, next) => {
   next()
 })
 
-api.get('/site', route(() => publicConfig()))
+api.get('/site', route(() => ({ ...publicConfig(), music: musicInfo() })))
 
-api.use('/music', (req, res, next) => {
-  if (hasLastfm()) return next()
-  res.status(503).json({ error: 'last.fm is not set up yet' })
-})
-
-api.get('/music/now', route(async () => (await recentTracks(10))[0] ?? null))
-
-api.get('/music/overview', route(async () => {
-  const [recent, totals] = await Promise.all([recentTracks(10), stats()])
-  return { recent, stats: totals }
-}))
-
+// express turns a null response into a 404, so wrap it
+api.get('/music/now', route(async () => ({ track: await nowPlaying() })))
+api.get('/music/overview', route(() => overview()))
 api.get('/music/top/:type', route((req) => top(req.params.type)))
 
 api.get('/projects', route(() => content.projects()))
@@ -108,7 +99,9 @@ app.use(async (req, res, next) => {
 server.listen(port, () => {
   const url = `http://localhost:${port}`
   console.log(`\n  biolink running at ${url}${dev ? ' (dev)' : ''}`)
-  if (!hasLastfm()) console.log('  last.fm is not configured, the music tab will be empty. run setup.bat to add it')
+  const music = musicInfo()
+  if (music.enabled) console.log(`  music from ${music.service}`)
+  else console.log('  no music service set up yet, the music tab will be empty. run setup.bat to add one')
   console.log('')
 
   if (process.argv.includes('--open')) {

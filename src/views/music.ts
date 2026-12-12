@@ -2,19 +2,10 @@ import { ApiError, api, apiCached } from '../api'
 import { icon } from '../icons'
 import { getSite } from '../site'
 import type { View } from '../router'
-import type { MusicOverview, TopItem, Track } from '../types'
+import type { MusicOverview, TopItem, TopList, Track } from '../types'
 import { $, compact, esc, timeAgo } from '../util'
 import { bars, cover } from '../components/nowplaying'
 import { openLightbox } from '../components/lightbox'
-
-const periodLabels: Record<string, string> = {
-  '7day': 'the last 7 days',
-  '1month': 'the last 30 days',
-  '3month': 'the last 3 months',
-  '6month': 'the last 6 months',
-  '12month': 'the last year',
-  overall: 'all time'
-}
 
 type TopType = 'albums' | 'artists' | 'tracks'
 
@@ -88,7 +79,7 @@ export const musicView: View = async (root, { signal }) => {
       <section class="music">
         <div class="notice card">
           ${icon('disc')}
-          <p><b>last.fm isn't connected yet</b><br />run <code>setup.bat</code> and add your username and api key</p>
+          <p><b>no music service connected yet</b><br />run <code>setup.bat</code> and add your listenbrainz username</p>
         </div>
       </section>`
     return
@@ -102,7 +93,7 @@ export const musicView: View = async (root, { signal }) => {
       </header>
 
       <div class="music-stats rise" style="--i: 1"></div>
-      <p class="caption rise" style="--i: 1">all time · top lists from ${periodLabels[music.period] ?? periodLabels['1month']}</p>
+      <p class="caption rise" style="--i: 1">all time · top lists from ${esc(music.periodLabel ?? 'this month')}</p>
 
       <div class="segmented rise" style="--i: 2" role="tablist">
         <button role="tab" data-type="albums" aria-selected="true">albums</button>
@@ -115,7 +106,7 @@ export const musicView: View = async (root, { signal }) => {
       <h2 class="section-label rise" style="--i: 4">recently played</h2>
       <ul class="recent card rise" style="--i: 4"></ul>
 
-      ${music.username ? `<a class="lastfm-link" href="https://www.last.fm/user/${encodeURIComponent(music.username)}" target="_blank" rel="noopener">more on last.fm ${icon('external')}</a>` : ''}
+      ${music.profileUrl ? `<a class="profile-link" href="${esc(music.profileUrl)}" target="_blank" rel="noopener">more on ${esc(music.service)} ${icon('external')}</a>` : ''}
     </section>
   `
 
@@ -135,9 +126,11 @@ export const musicView: View = async (root, { signal }) => {
     tabs.forEach((tab) => tab.setAttribute('aria-selected', String(tab.dataset.type === type)))
     grid.classList.add('is-busy')
     try {
-      const items = await apiCached<TopItem[]>(`/music/top/${type}`, 5 * 60_000)
+      const list = await apiCached<TopList>(`/music/top/${type}`, 5 * 60_000)
       if (signal.aborted || activeType !== type) return
-      grid.innerHTML = gridHtml(items)
+      grid.innerHTML = gridHtml(list.items)
+      // listenbrainz may fall back to a wider period when the current one has no stats yet
+      $('.caption', root)!.textContent = `all time · top lists from ${list.label}`
     } catch (err) {
       if (!signal.aborted) grid.innerHTML = `<p class="empty">${esc((err as Error).message)}</p>`
     } finally {
@@ -151,8 +144,8 @@ export const musicView: View = async (root, { signal }) => {
     try {
       const data = await api<MusicOverview>('/music/overview')
       if (signal.aborted) return
-      const [first] = data.recent
-      if (first) hero.innerHTML = heroHtml(first)
+      if (data.now) hero.innerHTML = heroHtml(data.now)
+      else hero.innerHTML = '<p class="empty">nothing played yet</p>'
       $('.music-stats', root)!.innerHTML = statsHtml(data.stats)
       $('.recent', root)!.innerHTML = recentHtml(data.recent)
     } catch (err) {

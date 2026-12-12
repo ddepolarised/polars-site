@@ -1,7 +1,7 @@
 {
   "name": "biolink",
   "version": "0.1.0",
-  "description": "a small biolink site with last.fm, projects and a journal",
+  "description": "a small biolink site with your music, projects and a journal",
   "private": true,
   "type": "module",
   "license": "MIT",

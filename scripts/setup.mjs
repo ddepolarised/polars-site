@@ -116,6 +116,18 @@ async function checkLastfm(username, key) {
   }
 }
 
+async function checkListenbrainz(username) {
+  try {
+    const url = `https://api.listenbrainz.org/1/user/${encodeURIComponent(username)}/listen-count`
+    const res = await fetch(url, { signal: AbortSignal.timeout(8000) })
+    if (res.status === 404) return { ok: false, message: 'no listenbrainz user with that name' }
+    const body = await res.json()
+    return { ok: true, listens: body.payload?.count ?? 0 }
+  } catch (err) {
+    return { ok: false, message: `couldn't reach listenbrainz (${err.message})` }
+  }
+}
+
 function copyAvatar(file) {
   const ext = path.extname(file).toLowerCase()
   if (!['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif'].includes(ext)) {
@@ -144,6 +156,10 @@ async function main() {
   const example = JSON.parse(fs.readFileSync(examplePath, 'utf8'))
   const env = readEnv()
   const fresh = !existing
+
+  // configs from before the music section existed
+  config.music ??= { ...example.music, username: config.lastfm?.username ?? '' }
+  delete config.lastfm
   const total = 7
 
   console.log(`\n${bold('biolink setup')}`)
@@ -186,33 +202,75 @@ async function main() {
     !v || /^\d{17,20}$/.test(v) ? null : 'that should be a 17 to 20 digit number'
   )
 
-  // last.fm
-  heading(3, total, 'last.fm')
+  // music
+  heading(3, total, 'music')
   hint('powers the music tab and the now playing card')
-  hint('get an api key at https://www.last.fm/api/account/create (any name and description works)')
-  config.lastfm.username = await ask('last.fm username, blank to skip', config.lastfm.username)
+  console.log(`  ${accent('1')}  listenbrainz ${dim('(free, just needs a username)')}`)
+  console.log(`  ${accent('2')}  last.fm ${dim('(needs last.fm pro for an api key)')}`)
+  console.log(`  ${accent('3')}  none`)
 
-  if (config.lastfm.username) {
+  const serviceIndex = { listenbrainz: '1', lastfm: '2', none: '3' }
+  const pickedService = await ask('pick one', serviceIndex[config.music.service] ?? '1', (v) =>
+    ['1', '2', '3'].includes(v) ? null : 'pick 1, 2 or 3'
+  )
+  config.music.service = { 1: 'listenbrainz', 2: 'lastfm', 3: 'none' }[pickedService]
+
+  if (config.music.service === 'listenbrainz') {
+    hint('make an account at https://listenbrainz.org then get your listens into it:')
+    hint('  connect spotify at https://listenbrainz.org/settings/music-services/details/')
+    hint('  or import your last.fm history at https://listenbrainz.org/settings/import/')
+    hint('  or use any scrobbler app that supports listenbrainz')
+
+    while (true) {
+      const username = await ask('listenbrainz username', config.music.username, (v) => (v ? null : 'you need a username'))
+      process.stdout.write(dim('  checking with listenbrainz... '))
+      const result = await checkListenbrainz(username)
+      config.music.username = username
+      if (result.ok) {
+        console.log(good(`found you, ${result.listens.toLocaleString('en')} listens so far`))
+        break
+      }
+      console.log(warn(result.message))
+      if (!(await confirm('try again?'))) break
+    }
+  }
+
+  if (config.music.service === 'lastfm') {
+    hint('since december 2026 last.fm api keys only work on accounts with pro')
+    hint('get a key at https://www.last.fm/api/account/create')
+    config.music.username = await ask('last.fm username', config.music.username, (v) => (v ? null : 'you need a username'))
+
     while (true) {
       const current = env.LASTFM_API_KEY
       const answer = await ask('api key', current ? `keep ${mask(current)}` : '', (v) =>
-        v ? null : 'the music tab needs a key'
+        v ? null : 'last.fm needs a key'
       )
       const key = answer.startsWith('keep ') ? current : answer
 
       process.stdout.write(dim('  checking with last.fm... '))
-      const result = await checkLastfm(config.lastfm.username, key)
+      const result = await checkLastfm(config.music.username, key)
+      env.LASTFM_API_KEY = key
       if (result.ok) {
         console.log(good(`looks good, ${result.plays.toLocaleString('en')} scrobbles`))
-        env.LASTFM_API_KEY = key
         break
       }
       console.log(warn(result.message))
-      if (!(await confirm('try again?'))) {
-        env.LASTFM_API_KEY = key
-        break
-      }
+      if (!(await confirm('try again?'))) break
     }
+  }
+
+  if (config.music.service !== 'none') {
+    const periods = ['week', 'month', 'year', 'all_time']
+    const current = periods.indexOf(config.music.period) + 1 || 2
+    const period = await ask('top lists cover 1) a week 2) a month 3) a year 4) all time', String(current), (v) =>
+      ['1', '2', '3', '4'].includes(v) ? null : 'pick 1 to 4'
+    )
+    config.music.period = periods[Number(period) - 1]
+  }
+
+  if (config.discord.userId) {
+    hint('if spotify is connected to your discord, the now playing card can use it straight away')
+    config.music.spotifyFromDiscord = await confirm('show spotify now playing from discord?', config.music.spotifyFromDiscord !== false)
   }
 
   // theme

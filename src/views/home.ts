@@ -65,7 +65,7 @@ export const homeView: View = (root, { signal }) => {
           .join('')}
       </div>
 
-      ${music.enabled ? `<a class="np card rise is-loading" style="--i: 3" href="/music" data-link></a>` : ''}
+      ${music.nowPlaying ? `<a class="np card rise is-loading" style="--i: 3" href="/music" data-link></a>` : ''}
 
       <time class="clock rise" style="--i: 4" title="my local time"></time>
     </section>

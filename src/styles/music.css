@@ -289,7 +289,7 @@
   color: var(--ink-faint);
 }
 
-.lastfm-link {
+.profile-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -299,7 +299,7 @@
   color: var(--ink-soft);
 }
 
-.lastfm-link:hover {
+.profile-link:hover {
   color: var(--accent);
 }
 
