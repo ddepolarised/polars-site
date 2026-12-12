@@ -2,14 +2,12 @@
 
 .backdrop {
   position: fixed;
-  inset: 10px;
+  inset: 0;
   z-index: 0;
   overflow: hidden;
-  border-radius: 22px;
   background:
     radial-gradient(120% 90% at 50% 40%, rgb(var(--c0)) 0%, rgb(var(--c0) / 0.6) 30%, transparent 62%),
     linear-gradient(150deg, rgb(var(--c1)) 0%, rgb(var(--c0)) 30%, rgb(var(--c2)) 68%, rgb(var(--c3)) 100%);
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.18) inset;
 }
 
 .blob {
@@ -118,12 +116,5 @@
   .blob-c,
   .blob-d {
     display: none;
-  }
-}
-
-@media (max-width: 560px) {
-  .backdrop {
-    inset: 0;
-    border-radius: 0;
   }
 }
