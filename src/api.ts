@@ -10,7 +10,9 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(isStatic ? `${base}/api${path}.json` : `/api${path}`, init)
+  // github pages tells browsers to keep files for 10 minutes. no-cache still uses the saved copy,
+  // it just checks with github first, so a new build shows up straight away
+  const res = isStatic ? await fetch(`${base}/api${path}.json`, { cache: 'no-cache', ...init }) : await fetch(`/api${path}`, init)
   const body = await res.json().catch(() => null)
   if (!res.ok) throw new ApiError(body?.error ?? `request failed (${res.status})`, res.status)
   return body as T
