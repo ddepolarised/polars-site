@@ -33,6 +33,11 @@ The site runs on http://localhost:3000 unless you picked a different port.
 
 You can edit `site.config.json` by hand too. The server picks up changes on the next request, no restart needed.
 
+A few smaller things setup can turn on:
+
+- **tab icon.** Give it an `.ico`, `.png` or `.svg` and it gets copied into `content/media`. Leave it blank for the default purple square.
+- **view counter.** Shows a small view count next to the clock. Each visitor counts once a day, and the total lives in `data/views.json`. Only a hash of the visitor's ip is kept in memory for the day, nothing gets written down. If you run the site behind nginx or caddy on the same machine, the real visitor ip comes through on its own.
+
 ## Colours
 
 There are a few presets in setup (lilac, sakura, ocean, mint, sunset, midnight) or you can pick your own. In `site.config.json`:

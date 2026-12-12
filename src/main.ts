@@ -13,6 +13,7 @@ import { applyTheme } from './theme'
 import { addRoute, onNavigate, setFallback, startRouter } from './router'
 import { renderNav } from './components/nav'
 import { setSite } from './site'
+import { loadViews } from './components/views'
 import { homeView } from './views/home'
 import { musicView } from './views/music'
 import { projectsView } from './views/projects'
@@ -39,6 +40,9 @@ async function boot() {
   onNavigate(() => (document.title = title))
 
   renderNav(nav)
+
+  // count the visit whichever page someone lands on
+  if (site.home.views) loadViews()
 
   addRoute('/', homeView)
   addRoute('/music', musicView)

@@ -128,15 +128,43 @@ async function checkListenbrainz(username) {
   }
 }
 
-function copyAvatar(file) {
+// copies a file into content/media as name.ext, clearing out older versions with other extensions
+function copyMedia(file, name, allowed) {
   const ext = path.extname(file).toLowerCase()
-  if (!['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif'].includes(ext)) {
-    throw new Error('that file type isn\'t supported, use png, jpg, webp or gif')
+  if (!allowed.includes(ext)) {
+    throw new Error(`that file type isn't supported, use ${allowed.map((e) => e.slice(1)).join(', ')}`)
   }
   fs.mkdirSync(mediaDir, { recursive: true })
-  const name = `avatar${ext}`
-  fs.copyFileSync(file, path.join(mediaDir, name))
-  return `/media/${name}`
+  const source = path.resolve(file)
+  for (const old of fs.readdirSync(mediaDir)) {
+    const oldPath = path.join(mediaDir, old)
+    if (path.parse(old).name === name && oldPath !== source) fs.rmSync(oldPath)
+  }
+  if (source === path.join(mediaDir, `${name}${ext}`)) return `/media/${name}${ext}`
+  fs.copyFileSync(file, path.join(mediaDir, `${name}${ext}`))
+  return `/media/${name}${ext}`
+}
+
+// asks for an image that can be a link, a local file or one of the extra words in keep
+async function askImage(label, current, name, allowed, keep = []) {
+  while (true) {
+    const answer = unquote(await ask(label, current))
+    if (answer && fs.existsSync(answer) && fs.statSync(answer).isFile()) {
+      try {
+        const saved = copyMedia(answer, name, allowed)
+        console.log(good('  copied to content/media'))
+        return saved
+      } catch (err) {
+        console.log(warn(`  ${err.message}`))
+        continue
+      }
+    }
+    if (answer && !keep.includes(answer) && !/^(https?:\/\/|\/)/.test(answer)) {
+      console.log(warn('  that doesn\'t look like a link or a file that exists'))
+      continue
+    }
+    return answer
+  }
 }
 
 const socialPrompts = [
@@ -173,25 +201,10 @@ async function main() {
   config.profile.bio = await ask('short bio', blank(config.profile.bio, example.profile.bio))
 
   hint('avatar can be an image link, a file on your pc, "discord" to use your discord pfp, or blank for initials')
-  while (true) {
-    const answer = unquote(await ask('avatar', config.profile.avatar))
-    if (answer && fs.existsSync(answer) && fs.statSync(answer).isFile()) {
-      try {
-        config.profile.avatar = copyAvatar(answer)
-        console.log(good(`  copied to content/media`))
-        break
-      } catch (err) {
-        console.log(warn(`  ${err.message}`))
-        continue
-      }
-    }
-    if (answer && !/^(https?:\/\/|\/|discord$)/.test(answer)) {
-      console.log(warn('  that doesn\'t look like a link or a file that exists'))
-      continue
-    }
-    config.profile.avatar = answer
-    break
-  }
+  config.profile.avatar = await askImage('avatar', config.profile.avatar, 'avatar', ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif'], ['discord'])
+
+  hint('the little icon in the browser tab. an .ico, .png or .svg file or a link, blank keeps the default')
+  config.profile.favicon = await askImage('tab icon', config.profile.favicon ?? '', 'favicon', ['.ico', '.png', '.svg'])
 
   // discord
   heading(2, total, 'discord status')
@@ -315,6 +328,8 @@ async function main() {
     }
   })
   config.home.hour12 = !(await confirm('24 hour clock?', !config.home.hour12))
+
+  config.home.views = await confirm('show a view counter next to the clock?', config.home.views === true)
 
   const hasCommissions = config.home.buttons.some((b) => b.href === '/more/commissions')
   const wantCommissions = await confirm('show the commissions button?', fresh || hasCommissions)

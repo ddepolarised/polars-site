@@ -3,10 +3,11 @@ import http from 'node:http'
 import path from 'node:path'
 import { exec } from 'node:child_process'
 import express from 'express'
-import { root, publicConfig } from './config.js'
+import { root, getConfig, publicConfig } from './config.js'
 import { MusicError, musicInfo, nowPlaying, overview, top } from './music/index.js'
 import * as content from './content.js'
 import { iconSvg } from './icons.js'
+import { getViews, recordView } from './views.js'
 
 if (fs.existsSync(path.join(root, '.env'))) process.loadEnvFile(path.join(root, '.env'))
 
@@ -16,6 +17,8 @@ const app = express()
 const server = http.createServer(app)
 
 app.disable('x-powered-by')
+// believe x-forwarded-for only from a proxy on this machine, like nginx or caddy
+app.set('trust proxy', 'loopback')
 
 // wraps async handlers so a thrown error turns into a json response
 const route = (handler) => async (req, res) => {
@@ -45,6 +48,10 @@ api.get('/music/now', route(async () => ({ track: await nowPlaying() })))
 api.get('/music/overview', route(() => overview()))
 api.get('/music/top/:type', route((req) => top(req.params.type)))
 
+const viewsEnabled = (req, res, next) => (getConfig().home.views ? next() : res.status(404).json({ error: 'not found' }))
+api.get('/views', viewsEnabled, route(() => ({ views: getViews() })))
+api.post('/views', viewsEnabled, route((req) => ({ views: recordView(req.ip) })))
+
 api.get('/projects', route(() => content.projects()))
 api.get('/journal', route(() => content.journal()))
 api.get('/journal/:slug', route((req) => content.post(req.params.slug)))
@@ -58,7 +65,24 @@ api.get('/icon/:name.svg', (req, res) => {
 api.use((req, res) => res.status(404).json({ error: 'not found' }))
 
 app.use('/api', api)
-app.use('/media', express.static(path.join(root, 'content', 'media'), { maxAge: '1h' }))
+
+const mediaDir = path.join(root, 'content', 'media')
+const defaultFavicon = path.join(root, 'public', 'favicon.svg')
+
+// the tab icon from setup, or the default one
+app.get(['/favicon', '/favicon.ico'], (req, res) => {
+  const favicon = getConfig().profile.favicon
+  res.set('cache-control', 'public, max-age=3600')
+
+  if (/^https?:\/\//.test(favicon)) return res.redirect(favicon)
+  if (favicon?.startsWith('/media/')) {
+    const file = path.join(mediaDir, path.basename(favicon))
+    if (fs.existsSync(file)) return res.sendFile(file)
+  }
+  res.sendFile(defaultFavicon)
+})
+
+app.use('/media', express.static(mediaDir, { maxAge: '1h' }))
 
 let renderIndex
 

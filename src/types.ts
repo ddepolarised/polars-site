@@ -24,11 +24,13 @@ export interface Site {
     handle: string
     bio: string
     avatar: string
+    favicon: string
   }
   home: {
     buttons: HomeButton[]
     timezone: string
     hour12: boolean
+    views: boolean
   }
   discord: { userId: string | null }
   music: {

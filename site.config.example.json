@@ -3,7 +3,8 @@
     "name": "your name",
     "handle": "yourhandle",
     "bio": "write a couple of lines about yourself here. run setup.bat to fill this in.",
-    "avatar": ""
+    "avatar": "",
+    "favicon": ""
   },
   "home": {
     "buttons": [
@@ -14,7 +15,8 @@
       }
     ],
     "timezone": "Europe/London",
-    "hour12": false
+    "hour12": false,
+    "views": false
   },
   "discord": {
     "userId": ""

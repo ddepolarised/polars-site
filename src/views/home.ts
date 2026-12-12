@@ -2,10 +2,11 @@ import { brand, icon } from '../icons'
 import { getSite } from '../site'
 import type { View } from '../router'
 import type { Social } from '../types'
-import { $, esc, linkAttrs } from '../util'
+import { $, compact, esc, linkAttrs } from '../util'
 import { startClock } from '../components/clock'
 import { mountNowPlaying } from '../components/nowplaying'
 import { discordAvatar, watchPresence } from '../components/presence'
+import { loadViews } from '../components/views'
 
 function initials(name: string) {
   return name
@@ -67,11 +68,24 @@ export const homeView: View = (root, { signal }) => {
 
       ${music.nowPlaying ? `<a class="np card rise is-loading" style="--i: 3" href="/music" data-link></a>` : ''}
 
-      <time class="clock rise" style="--i: 4" title="my local time"></time>
+      <footer class="home-foot rise" style="--i: 4">
+        <time class="clock" title="my local time"></time>
+        ${home.views ? `<span class="views" hidden></span>` : ''}
+      </footer>
     </section>
   `
 
   startClock($('.clock', root)!, home.timezone, home.hour12, signal)
+
+  const views = $('.views', root)
+  if (views) {
+    loadViews().then((count) => {
+      if (count === null || signal.aborted) return
+      views.innerHTML = `${icon('eye')}${compact(count)} ${count === 1 ? 'view' : 'views'}`
+      views.title = `${count.toLocaleString('en')} views`
+      views.hidden = false
+    })
+  }
 
   const card = $('.np', root)
   if (card) {
