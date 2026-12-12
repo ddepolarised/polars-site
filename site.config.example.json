@@ -1,0 +1,30 @@
+{
+  "profile": {
+    "name": "your name",
+    "handle": "yourhandle",
+    "bio": "write a couple of lines about yourself here. run setup.bat to fill this in.",
+    "avatar": ""
+  },
+  "home": {
+    "buttons": [
+      { "label": "commissions", "icon": "briefcase", "href": "/more/commissions" }
+    ],
+    "timezone": "Europe/London",
+    "hour12": false
+  },
+  "discord": {
+    "userId": ""
+  },
+  "lastfm": {
+    "username": "",
+    "period": "1month"
+  },
+  "socials": [],
+  "theme": {
+    "preset": "lilac",
+    "colors": ["#ffffff", "#f1e6ff", "#c08bff", "#7a2cf5"],
+    "accent": "#8f4bff",
+    "tone": "auto",
+    "motion": true
+  }
+}
