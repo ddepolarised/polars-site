@@ -141,10 +141,6 @@
   transform: translateY(-2px);
 }
 
-.np[hidden] {
-  display: none;
-}
-
 .np-art {
   position: relative;
   flex: none;

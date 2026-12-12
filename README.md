@@ -6,7 +6,7 @@ A small personal site with your profile, what you're listening to, a projects ca
 
 You need [node.js](https://nodejs.org) 22 or newer.
 
-On windows, double click `setup.bat`. It installs everything, then asks you a few questions (name, bio, music, colours and so on) and offers to start the site when it's done. After that use `start.bat` to run it.
+On windows, double click `setup.bat`. It installs everything, then asks you a few questions (name, bio, music, colours and so on) and offers to start the site when it's done. After that use `start.bat` to run it. You can run setup again any time to change your answers. Press enter to keep what's there, or type `-` to clear it.
 
 On mac or linux:
 
@@ -18,7 +18,7 @@ npm run build && npm start
 
 The site runs on http://localhost:3000 unless you picked a different port.
 
-`dev.bat` (or `npm run dev`) runs it with hot reload, which is handy while you're tweaking styles.
+`dev.bat` (or `npm run dev`) runs it with hot reload, which is handy while you're tweaking styles. The dev server only listens on your own machine. `npm run typecheck` checks the frontend code if you change it.
 
 ## Where things live
 
@@ -26,17 +26,27 @@ The site runs on http://localhost:3000 unless you picked a different port.
 | --- | --- |
 | name, bio, avatar, colours, links | `site.config.json` (made by setup) |
 | port, and a last.fm key if you use one | `.env` (made by setup, never commit this) |
-| projects | `content/projects.json` |
+| projects | `content/projects.json` (create it) |
 | journal posts | `content/journal/*.md` |
 | pages under "more" | `content/pages/*.md` |
 | images | `content/media`, served at `/media/...` |
 
-You can edit `site.config.json` by hand too. The server picks up changes on the next request, no restart needed.
+The site starts out empty. Tabs only show up in the nav once they have something in them, so add a project, a post or a page and its tab appears.
 
-A few smaller things setup can turn on:
+You can edit `site.config.json` by hand too. The server picks up changes on the next request, no restart needed. Some things only live there:
 
-- **tab icon.** Give it an `.ico`, `.png` or `.svg` and it gets copied into `content/media`. Leave it blank for the default purple square.
-- **view counter.** Shows a small view count next to the clock. Each visitor counts once a day, and the total lives in `data/views.json`. Only a hash of the visitor's ip is kept in memory for the day, nothing gets written down. If you run the site behind nginx or caddy on the same machine, the real visitor ip comes through on its own.
+```json
+"home": {
+  "buttons": [{ "label": "commissions", "icon": "briefcase", "href": "/more/commissions" }]
+},
+"subtitles": { "journal": "notes on things i've made", "more": "" }
+```
+
+`buttons` go under your bio and can link anywhere. `subtitles` is the small line under the journal and more headings, leave it empty for none.
+
+Setup can also give the site its own tab icon. Point it at an `.ico`, `.png` or `.svg` and it gets copied into `content/media`, or leave it blank for the default purple square.
+
+There's an optional view counter that sits next to the clock. Each visitor counts once a day and the total is saved in `data/views.json`. To tell visitors apart it keeps a hash of their ip in memory for the day, and that never touches the disk. Behind nginx or caddy on the same machine the real visitor ip comes through on its own. Behind anything else, like a host's load balancer or cloudflare, set `TRUST_PROXY` in `.env` to the number of proxies in front of the site (usually `1`).
 
 ## Colours
 
@@ -69,11 +79,13 @@ tags: [bots, typescript]
 Write here.
 ```
 
-`cover` is optional, and `draft: true` hides a post. Pages in `content/pages` work the same way but take `title`, `subtitle`, `icon`, `order`, `wide` and `socials` (shows your links at the top, used by the contact page). Icons you can use: monitor, message, briefcase, music, code, camera, gamepad, coffee, heart, star, globe, book, palette, link, mail.
+`cover` is optional, and `draft: true` hides a post. Pages in `content/pages` work the same way but take `title`, `subtitle`, `icon`, `order`, `wide`, `socials` (shows your links at the top, good for a contact page) and `draft`. A page called `commissions.md` lets setup add a commissions button to the home page.
+
+Icons you can use: book, briefcase, camera, code, coffee, disc, eye, folder, gamepad, globe, heart, home, link, mail, message, monitor, music, palette, sparkles (the default) and star.
 
 ## Projects
 
-Each project in `content/projects.json` can have:
+`content/projects.json` is a list of projects, and each one can have:
 
 ```json
 {
@@ -94,7 +106,9 @@ Only `name` is required. The first two stats always show and the rest go behind 
 
 The music tab and the now playing card use [listenbrainz](https://listenbrainz.org) by default. It's free and only needs your username. To get your listening into it you can connect spotify in its settings, import your last.fm history, or use any scrobbler that supports it.
 
-Top lists come from listenbrainz's stats, which update about once a day. Early in a month there might not be any yet, so the site falls back to last month or this year and says so in the caption.
+Top lists come from listenbrainz's stats, which update about once a day. Early in a month there might not be any yet, so the site falls back to last month or this year and says so in the caption. Setup lets you pick which period the top lists cover (`week`, `month`, `year` or `all_time` as `music.period`). On a brand new account the stats can take a day or so to show up at all.
+
+Choose "none" in setup if you don't want music at all and the tab disappears.
 
 If spotify is connected to your discord, the now playing card also checks [lanyard](https://github.com/Phineas/lanyard) and shows what's on the moment it starts. Turn that off with `"spotifyFromDiscord": false` in the `music` section of `site.config.json`.
 

@@ -12,11 +12,13 @@ function settings() {
   const { music, discord } = getConfig()
   const username = music.username?.trim() ?? ''
   const service = services[music.service]
+  // discord ids are too big for json numbers, so only a string of digits counts
+  const discordId = typeof discord.userId === 'string' && /^\d{17,20}$/.test(discord.userId) ? discord.userId : null
   return {
     service: service?.isReady(username) ? service : null,
     username,
     period: PERIODS.includes(music.period) ? music.period : 'month',
-    spotifyId: music.spotifyFromDiscord !== false && discord.userId ? discord.userId : null
+    spotifyId: music.spotifyFromDiscord !== false ? discordId : null
   }
 }
 
@@ -26,10 +28,19 @@ function requireService() {
   return current
 }
 
-const normalise = (text) => text?.toLowerCase().replace(/\s+/g, ' ').trim()
+// "Song - Remastered 2011" and "Song (feat. Someone)" should match plain "Song"
+const normalise = (text = '') =>
+  text
+    .toLowerCase()
+    .replace(/\s+-\s+.*$/, '')
+    .replace(/\s*[([].*?[)\]]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+const firstArtist = (text = '') => normalise(text.split(/,|&|;| feat\.? /i)[0])
 
 function sameTrack(a, b) {
-  return Boolean(a && b) && normalise(a.title) === normalise(b.title)
+  return Boolean(a && b) && normalise(a.title) === normalise(b.title) && firstArtist(a.artist) === firstArtist(b.artist)
 }
 
 // what the browser needs to know about music
@@ -60,14 +71,23 @@ export async function nowPlaying() {
 
 export async function overview() {
   const { service, username } = requireService()
-  const [now, recent, stats] = await Promise.all([nowPlaying(), service.recent(username, 10), service.stats(username)])
+  const [now, recent, stats] = await Promise.all([
+    nowPlaying(),
+    service.recent(username, 10),
+    // the totals are nice to have, don't fail the whole tab over them
+    service.stats(username).catch(() => null)
+  ])
 
-  const list = now?.nowPlaying && !sameTrack(now, recent[0]) ? [now, ...recent.slice(0, 9)] : recent
+  let list = recent
+  if (now?.nowPlaying && !sameTrack(now, recent[0])) {
+    // spotify knows better than a scrobbler that might be lagging behind
+    list = [now, ...recent.filter((track) => !track.nowPlaying)].slice(0, 10)
+  }
   return { now: now ?? recent[0] ?? null, recent: list, stats }
 }
 
 export function top(type) {
-  if (!TOP_TYPES.includes(type)) throw new MusicError(`unknown list "${type}"`)
+  if (!TOP_TYPES.includes(type)) return null
   const { service, username, period } = requireService()
   return service.top(username, type, period)
 }

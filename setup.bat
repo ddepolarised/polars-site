@@ -6,10 +6,12 @@ title biolink setup
 where node >nul 2>&1
 if errorlevel 1 goto no_node
 
+set NODE_MAJOR=0
 for /f "tokens=1 delims=." %%v in ('node -p "process.versions.node"') do set NODE_MAJOR=%%v
 if %NODE_MAJOR% LSS 22 goto old_node
 
-if not exist node_modules (
+rem checking for vite catches an install that got cut off halfway
+if not exist node_modules\vite (
   echo.
   echo   installing dependencies, this takes a minute the first time
   echo.

@@ -1,6 +1,6 @@
 import { cached } from '../cache.js'
 import { albumImage, artistImage, trackImage } from './artwork.js'
-import { MusicError, getJson } from './shared.js'
+import { MusicError, getJson, safeUrl } from './shared.js'
 
 // https://listenbrainz.readthedocs.io/en/latest/users/api/
 // reading public listens needs no key at all
@@ -48,8 +48,8 @@ function shapeListen(username, listen, nowPlaying) {
   const info = meta.additional_info ?? {}
 
   const url =
-    info.origin_url ||
-    (info.spotify_id && info.spotify_id.startsWith('http') ? info.spotify_id : null) ||
+    safeUrl(info.origin_url) ||
+    safeUrl(info.spotify_id) ||
     musicbrainz('recording', mapping.recording_mbid ?? info.recording_mbid) ||
     `https://listenbrainz.org/user/${encodeURIComponent(username)}/`
 

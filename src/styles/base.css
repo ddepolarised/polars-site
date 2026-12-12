@@ -9,7 +9,7 @@
   --accent: rgb(var(--accent-rgb));
   --ink: #1d0e38;
   --ink-soft: rgb(29 14 56 / 0.7);
-  --ink-faint: rgb(29 14 56 / 0.48);
+  --ink-faint: rgb(29 14 56 / 0.6);
   --surface: rgb(255 255 255 / 0.5);
   --surface-strong: rgb(255 255 255 / 0.72);
   --surface-hover: rgb(255 255 255 / 0.68);
@@ -30,7 +30,7 @@
 :root[data-tone='dark'] {
   --ink: #f7f1ff;
   --ink-soft: rgb(247 241 255 / 0.72);
-  --ink-faint: rgb(247 241 255 / 0.5);
+  --ink-faint: rgb(247 241 255 / 0.6);
   --surface: rgb(20 8 38 / 0.38);
   --surface-strong: rgb(20 8 38 / 0.6);
   --surface-hover: rgb(20 8 38 / 0.5);
@@ -296,11 +296,13 @@ code {
 }
 
 .lightbox.is-closing {
-  animation: fade 0.18s ease reverse both;
+  animation: fade-out 0.18s ease both;
 }
 
 .lightbox img {
   width: min(520px, 86vw);
+  max-height: calc(100svh - 120px);
+  object-fit: contain;
   border-radius: 18px;
   box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.6);
   animation: pop 0.35s var(--ease) both;
@@ -329,6 +331,12 @@ code {
 
 @keyframes fade {
   from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
     opacity: 0;
   }
 }
@@ -363,6 +371,7 @@ code {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }

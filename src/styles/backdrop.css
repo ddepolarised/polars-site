@@ -108,6 +108,19 @@
   animation: none;
 }
 
+/* the drifting blobs plus all the frosted glass are a lot for phones, so calm it down there */
+@media (max-width: 560px), (prefers-reduced-motion: reduce) {
+  .blob {
+    animation: none;
+    filter: blur(50px);
+  }
+
+  .blob-c,
+  .blob-d {
+    display: none;
+  }
+}
+
 @media (max-width: 560px) {
   .backdrop {
     inset: 0;

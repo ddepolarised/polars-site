@@ -31,12 +31,14 @@ export function applyTheme(theme: Theme) {
 
   const accent = parseHex(theme.accent) ?? colors[3]
   root.style.setProperty('--accent-rgb', accent.join(' '))
+  // a pale accent like yellow or mint needs dark text on the buttons
+  root.style.setProperty('--on-accent', luminance(accent) > 0.45 ? '#1d0e38' : '#fff')
 
   // the first two colours cover most of the screen so they decide the text colour
   let tone = theme.tone
   if (tone !== 'light' && tone !== 'dark') {
     const bright = (luminance(colors[0]) * 2 + luminance(colors[1])) / 3
-    tone = bright > 0.35 ? 'light' : 'dark'
+    tone = bright > 0.2 ? 'light' : 'dark'
   }
   root.dataset.tone = tone
   root.dataset.motion = theme.motion === false ? 'off' : 'on'

@@ -11,9 +11,9 @@ export function spotifyNowPlaying(discordId) {
     if (!spotify) return null
 
     return {
-      title: spotify.song,
+      title: spotify.song ?? 'unknown track',
       // lanyard joins multiple artists with semicolons
-      artist: spotify.artist.replaceAll('; ', ', '),
+      artist: (spotify.artist ?? '').replaceAll('; ', ', '),
       album: spotify.album || null,
       image: spotify.album_art_url ?? null,
       url: spotify.track_id ? `https://open.spotify.com/track/${spotify.track_id}` : 'https://open.spotify.com',

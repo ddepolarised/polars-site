@@ -24,13 +24,18 @@ function heroHtml(track: Track) {
 }
 
 function statsHtml(stats: MusicOverview['stats']) {
+  if (!stats) return ''
   const items = [
     [stats.streams, 'streams'],
     [stats.tracks, 'tracks'],
     [stats.albums, 'albums'],
     [stats.artists, 'artists']
   ] as const
-  return items.map(([n, label]) => `<span><b>${compact(n)}</b> ${label}</span>`).join('')
+  // a zero usually means the service hasn't worked the number out yet, so leave it out
+  return items
+    .filter(([n]) => n > 0)
+    .map(([n, label]) => `<span><b>${compact(n)}</b> ${label}</span>`)
+    .join('')
 }
 
 function recentHtml(tracks: Track[]) {
@@ -79,7 +84,7 @@ export const musicView: View = async (root, { signal }) => {
       <section class="music">
         <div class="notice card">
           ${icon('disc')}
-          <p><b>no music service connected yet</b><br />run <code>setup.bat</code> and add your listenbrainz username</p>
+          <p>no music to show right now</p>
         </div>
       </section>`
     return
@@ -118,7 +123,7 @@ export const musicView: View = async (root, { signal }) => {
   hero.addEventListener('click', (event) => {
     if (!(event.target as Element).closest('.expand')) return
     const img = hero.querySelector('img')
-    if (img) openLightbox(img.src, img.alt)
+    if (img) openLightbox(img.src, img.alt, signal)
   })
 
   const loadGrid = async (type: TopType) => {
@@ -132,15 +137,19 @@ export const musicView: View = async (root, { signal }) => {
       // listenbrainz may fall back to a wider period when the current one has no stats yet
       $('.caption', root)!.textContent = `all time · top lists from ${list.label}`
     } catch (err) {
-      if (!signal.aborted) grid.innerHTML = `<p class="empty">${esc((err as Error).message)}</p>`
+      if (signal.aborted || activeType !== type) return
+      grid.innerHTML = `<p class="empty">${esc((err as Error).message)}</p>`
     } finally {
-      grid.classList.remove('is-busy')
+      if (activeType === type) grid.classList.remove('is-busy')
     }
   }
 
   tabs.forEach((tab) => tab.addEventListener('click', () => loadGrid(tab.dataset.type as TopType)))
 
+  let loaded = false
+
   const loadOverview = async () => {
+    if (loaded && document.hidden) return
     try {
       const data = await api<MusicOverview>('/music/overview')
       if (signal.aborted) return
@@ -148,8 +157,10 @@ export const musicView: View = async (root, { signal }) => {
       else hero.innerHTML = '<p class="empty">nothing played yet</p>'
       $('.music-stats', root)!.innerHTML = statsHtml(data.stats)
       $('.recent', root)!.innerHTML = recentHtml(data.recent)
+      loaded = true
     } catch (err) {
-      if (signal.aborted) return
+      // a hiccup while polling shouldn't wipe out what's already on screen
+      if (signal.aborted || loaded) return
       const message = err instanceof ApiError ? err.message : 'something went wrong'
       hero.innerHTML = `<p class="empty">couldn't load music: ${esc(message)}</p>`
     }

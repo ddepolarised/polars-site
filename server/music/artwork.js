@@ -8,8 +8,10 @@ const DAY = 60 * 60 * 24
 async function deezer(endpoint, query) {
   const url = `https://api.deezer.com/${endpoint}?limit=1&q=${encodeURIComponent(query)}`
   const res = await fetch(url, { signal: AbortSignal.timeout(5000) })
-  if (!res.ok) return null
+  if (!res.ok) throw new Error(`deezer responded with ${res.status}`)
   const body = await res.json()
+  // deezer answers 200 with an error body when it rate limits, don't cache that as "no image"
+  if (body.error) throw new Error(body.error.message ?? 'deezer error')
   return body.data?.[0] ?? null
 }
 
@@ -27,6 +29,8 @@ export function artistImage(name) {
 }
 
 export function trackImage(artist, track) {
+  // without an artist the loose search just returns some random popular song
+  if (!artist) return Promise.resolve(null)
   return quiet(
     cached(`deezer:track:${artist}:${track}`.toLowerCase(), DAY, async () => {
       // the strict search misses titles with dashes and brackets, so fall back to a loose one
@@ -39,6 +43,7 @@ export function trackImage(artist, track) {
 }
 
 export function albumImage(artist, album) {
+  if (!artist) return Promise.resolve(null)
   return quiet(
     cached(`deezer:album:${artist}:${album}`.toLowerCase(), DAY, async () => {
       const hit =

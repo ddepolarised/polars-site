@@ -13,7 +13,7 @@ function slideHtml(project: Project, i: number) {
   const attrs = project.url ? `href="${esc(project.url)}" target="_blank" rel="noopener"` : ''
 
   return `
-    <${tag} class="slide" ${attrs} aria-roledescription="slide" aria-label="${esc(project.name)}">
+    <${tag} class="slide" ${attrs} role="group" aria-roledescription="slide" aria-label="${esc(project.name)}" draggable="false">
       ${media}
       <span class="slide-shade"></span>
       <span class="slide-info">
@@ -72,16 +72,16 @@ export const projectsView: View = async (root, { signal }) => {
   if (signal.aborted) return
 
   if (!projects.length) {
-    root.innerHTML = `<section class="projects"><p class="empty">no projects yet. add some to <code>content/projects.json</code></p></section>`
+    root.innerHTML = `<section class="projects"><p class="empty">nothing here yet</p></section>`
     return
   }
 
   root.innerHTML = `
     <section class="projects">
-      <div class="carousel rise" style="--i: 0" aria-roledescription="carousel">
+      <div class="carousel rise" style="--i: 0" role="region" aria-roledescription="carousel" aria-label="projects">
         <div class="carousel-track">${projects.map(slideHtml).join('')}</div>
       </div>
-      <div class="carousel-controls rise" style="--i: 1">
+      <div class="carousel-controls rise" style="--i: 1"${projects.length < 2 ? ' hidden' : ''}>
         <button class="round-button prev" aria-label="previous project">${icon('chevron-left')}</button>
         <div class="dots">${projects.map((p, i) => `<button aria-label="${esc(p.name)}" data-index="${i}"></button>`).join('')}</div>
         <button class="round-button next" aria-label="next project">${icon('chevron-right')}</button>
@@ -94,19 +94,31 @@ export const projectsView: View = async (root, { signal }) => {
   const track = $('.carousel-track', root)!
   const detail = $('.project-detail', root)!
   const dots = [...root.querySelectorAll<HTMLButtonElement>('.dots button')]
+  const slides = [...track.children] as HTMLElement[]
   let index = 0
+  let swapTimer = 0
+
+  signal.addEventListener('abort', () => clearTimeout(swapTimer))
 
   const show = (next: number, first = false) => {
     index = (next + projects.length) % projects.length
     track.style.transform = `translateX(${-index * 100}%)`
-    dots.forEach((dot, i) => dot.classList.toggle('is-active', i === index))
+    dots.forEach((dot, i) => {
+      dot.classList.toggle('is-active', i === index)
+      if (i === index) dot.setAttribute('aria-current', 'true')
+      else dot.removeAttribute('aria-current')
+    })
+    // hidden slides stay out of the tab order, otherwise focusing one scrolls the carousel sideways
+    slides.forEach((slide, i) => (slide.inert = i !== index))
 
+    clearTimeout(swapTimer)
     if (first) {
       detail.innerHTML = detailHtml(projects[index])
+      detail.classList.remove('is-swapping')
       return
     }
     detail.classList.add('is-swapping')
-    setTimeout(() => {
+    swapTimer = window.setTimeout(() => {
       detail.innerHTML = detailHtml(projects[index])
       detail.classList.remove('is-swapping')
     }, 150)
@@ -127,7 +139,8 @@ export const projectsView: View = async (root, { signal }) => {
   })
 
   const onKey = (event: KeyboardEvent) => {
-    if ((event.target as Element).closest('input, textarea')) return
+    if (projects.length < 2 || event.altKey || event.ctrlKey || event.metaKey) return
+    if ((event.target as Element).closest('input, textarea, select, [contenteditable]')) return
     if (event.key === 'ArrowLeft') show(index - 1)
     if (event.key === 'ArrowRight') show(index + 1)
   }
@@ -139,7 +152,10 @@ export const projectsView: View = async (root, { signal }) => {
   let dragging = false
   let moved = false
 
+  carousel.addEventListener('dragstart', (event) => event.preventDefault())
+
   carousel.addEventListener('pointerdown', (event) => {
+    if (projects.length < 2) return
     startX = event.clientX
     dragging = true
     moved = false

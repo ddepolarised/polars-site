@@ -41,6 +41,8 @@ export interface Site {
     periodLabel: string | null
   }
   socials: Social[]
+  subtitles: { journal: string; more: string }
+  sections: { projects: boolean; journal: boolean; more: boolean }
   theme: Theme
 }
 
@@ -65,7 +67,7 @@ export interface TopItem {
 export interface MusicOverview {
   now: Track | null
   recent: Track[]
-  stats: { streams: number; tracks: number; albums: number; artists: number }
+  stats: { streams: number; tracks: number; albums: number; artists: number } | null
 }
 
 export interface TopList {

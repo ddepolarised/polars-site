@@ -1,5 +1,6 @@
 import { icon } from '../icons'
 import { onNavigate } from '../router'
+import { getSite } from '../site'
 
 const tabs = [
   { path: '/', label: 'home', icon: 'home' },
@@ -15,10 +16,22 @@ function activeTab(path: string) {
 }
 
 export function renderNav(nav: HTMLElement) {
+  const { music, sections } = getSite()
+  const visible = tabs.filter((tab) => {
+    if (tab.path === '/music') return music.enabled
+    if (tab.path === '/projects') return sections.projects
+    if (tab.path === '/journal') return sections.journal
+    if (tab.path === '/more') return sections.more
+    return true
+  })
+
+  // a nav with just "home" in it is pointless
+  nav.hidden = visible.length < 2
+
   nav.innerHTML = `
     <div class="nav-inner">
       <span class="nav-pill" aria-hidden="true"></span>
-      ${tabs
+      ${visible
         .map(
           (tab) => `
         <a class="nav-link" href="${tab.path}" data-link data-path="${tab.path}">

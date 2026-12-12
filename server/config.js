@@ -22,18 +22,24 @@ function merge(base, extra) {
 }
 
 let current = null
-let loadedAt = 0
+let loadedKey = ''
 
-// re-read the file when it changes so edits show up without a restart
+const mtime = (file) => (fs.existsSync(file) ? fs.statSync(file).mtimeMs : 0)
+
+// re-read the files when either changes so edits show up without a restart
 export function getConfig() {
-  const file = fs.existsSync(configPath) ? configPath : examplePath
-  const mtime = fs.statSync(file).mtimeMs
+  const key = `${mtime(examplePath)}:${mtime(configPath)}`
+  if (current && key === loadedKey) return current
 
-  if (!current || mtime !== loadedAt) {
+  try {
     const defaults = readJson(examplePath)
-    current = file === examplePath ? defaults : merge(defaults, readJson(file))
-    loadedAt = mtime
+    current = fs.existsSync(configPath) ? merge(defaults, readJson(configPath)) : defaults
+  } catch (err) {
+    // a half saved or broken file shouldn't take the site down, keep the last good one
+    if (!current) throw err
+    console.error(`site.config.json has a problem, still using the old settings: ${err.message}`)
   }
+  loadedKey = key
   return current
 }
 
@@ -45,6 +51,7 @@ export function publicConfig() {
     home: config.home,
     discord: { userId: config.discord.userId || null },
     socials: config.socials,
+    subtitles: config.subtitles,
     theme: config.theme
   }
 }

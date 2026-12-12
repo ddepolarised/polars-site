@@ -36,7 +36,8 @@ async function boot() {
 
   setSite(site)
   applyTheme(site.theme)
-  const title = site.profile.handle ? `${site.profile.name} (@${site.profile.handle})` : site.profile.name
+  const name = site.profile.name || site.profile.handle || 'biolink'
+  const title = site.profile.name && site.profile.handle ? `${site.profile.name} (@${site.profile.handle})` : name
   onNavigate(() => (document.title = title))
 
   renderNav(nav)

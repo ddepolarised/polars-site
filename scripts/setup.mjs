@@ -34,7 +34,13 @@ rl.on('SIGINT', () => {
 })
 
 async function question(text) {
-  process.stdout.write(text)
+  // with a real terminal let readline draw the prompt, otherwise backspace wipes the question
+  if (process.stdin.isTTY) {
+    rl.setPrompt(text)
+    rl.prompt()
+  } else {
+    process.stdout.write(text)
+  }
   const line = pending.length ? pending.shift() : inputClosed ? null : await new Promise((resolve) => waiting.push(resolve))
   if (line === null) {
     console.log('\n\ninput ended early, nothing was saved')
@@ -62,7 +68,8 @@ async function ask(label, fallback = '', validate) {
   while (true) {
     const suffix = fallback ? dim(` (${fallback})`) : ''
     const answer = (await question(`  ${label}${suffix}: `)).trim()
-    const value = answer || fallback
+    // a lone dash clears whatever was there before
+    const value = answer === '-' ? '' : answer || fallback
     if (!validate) return value
     const problem = validate(value)
     if (!problem) return value
@@ -80,14 +87,21 @@ function readEnv() {
   if (!fs.existsSync(envPath)) return {}
   const env = {}
   for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
-    const match = /^\s*([\w.]+)\s*=\s*(.*)\s*$/.exec(line)
-    if (match) env[match[1]] = match[2].replace(/^(['"])(.*)\1$/, '$2')
+    const match = /^\s*([\w.]+)\s*=\s*(.*?)\s*$/.exec(line)
+    if (!match) continue
+    const value = match[2]
+    const quoted = /^(['"])(.*)\1$/.exec(value)
+    // inline comments only count when the value isn't quoted
+    env[match[1]] = quoted ? quoted[2] : value.replace(/\s+#.*$/, '')
   }
   return env
 }
 
 function writeEnv(env) {
-  const lines = Object.entries(env).map(([key, value]) => `${key}=${value}`)
+  const lines = Object.entries(env).map(([key, value]) => {
+    const text = String(value)
+    return /[\s#"'=]/.test(text) ? `${key}="${text.replace(/"/g, '\\"')}"` : `${key}=${text}`
+  })
   fs.writeFileSync(envPath, lines.join('\n') + '\n')
 }
 
@@ -129,20 +143,29 @@ async function checkListenbrainz(username) {
 }
 
 // copies a file into content/media as name.ext, clearing out older versions with other extensions
+// copies a file into content/media under a fresh name so browsers don't show a cached old one
+// older copies are only removed once the config is saved, see cleanMedia
 function copyMedia(file, name, allowed) {
   const ext = path.extname(file).toLowerCase()
   if (!allowed.includes(ext)) {
     throw new Error(`that file type isn't supported, use ${allowed.map((e) => e.slice(1)).join(', ')}`)
   }
-  fs.mkdirSync(mediaDir, { recursive: true })
   const source = path.resolve(file)
-  for (const old of fs.readdirSync(mediaDir)) {
-    const oldPath = path.join(mediaDir, old)
-    if (path.parse(old).name === name && oldPath !== source) fs.rmSync(oldPath)
+  if (path.dirname(source) === mediaDir) return `/media/${path.basename(source)}`
+
+  fs.mkdirSync(mediaDir, { recursive: true })
+  const fileName = `${name}-${Date.now().toString(36)}${ext}`
+  fs.copyFileSync(source, path.join(mediaDir, fileName))
+  return `/media/${fileName}`
+}
+
+// removes avatar and favicon files the config no longer points at
+function cleanMedia(config) {
+  if (!fs.existsSync(mediaDir)) return
+  const inUse = new Set([config.profile.avatar, config.profile.favicon].map((value) => path.basename(value ?? '')))
+  for (const file of fs.readdirSync(mediaDir)) {
+    if (/^(avatar|favicon)(-[a-z0-9]+)?\.\w+$/.test(file) && !inUse.has(file)) fs.rmSync(path.join(mediaDir, file))
   }
-  if (source === path.join(mediaDir, `${name}${ext}`)) return `/media/${name}${ext}`
-  fs.copyFileSync(file, path.join(mediaDir, `${name}${ext}`))
-  return `/media/${name}${ext}`
 }
 
 // asks for an image that can be a link, a local file or one of the extra words in keep
@@ -186,19 +209,22 @@ async function main() {
   const fresh = !existing
 
   // configs from before the music section existed
-  config.music ??= { ...example.music, username: config.lastfm?.username ?? '' }
+  config.music ??= {
+    ...example.music,
+    service: config.lastfm ? 'lastfm' : example.music.service,
+    username: config.lastfm?.username ?? ''
+  }
   delete config.lastfm
   const total = 7
 
   console.log(`\n${bold('biolink setup')}`)
-  console.log(dim(existing ? '  press enter to keep what\'s in brackets' : '  press enter to skip anything you don\'t want yet'))
+  console.log(dim(existing ? '  press enter to keep what\'s in brackets, or type - to clear it' : '  press enter to skip anything you don\'t want yet'))
 
   // profile
   heading(1, total, 'profile')
-  const blank = (value, placeholder) => (value === placeholder ? '' : value)
-  config.profile.name = await ask('display name', blank(config.profile.name, example.profile.name), (v) => (v ? null : 'you need a name'))
-  config.profile.handle = (await ask('handle, without the @', blank(config.profile.handle, example.profile.handle))).replace(/^@/, '')
-  config.profile.bio = await ask('short bio', blank(config.profile.bio, example.profile.bio))
+  config.profile.name = await ask('display name', config.profile.name, (v) => (v ? null : 'you need a name'))
+  config.profile.handle = (await ask('handle, without the @', config.profile.handle)).replace(/^@/, '')
+  config.profile.bio = await ask('short bio', config.profile.bio)
 
   hint('avatar can be an image link, a file on your pc, "discord" to use your discord pfp, or blank for initials')
   config.profile.avatar = await askImage('avatar', config.profile.avatar, 'avatar', ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif'], ['discord'])
@@ -331,10 +357,13 @@ async function main() {
 
   config.home.views = await confirm('show a view counter next to the clock?', config.home.views === true)
 
-  const hasCommissions = config.home.buttons.some((b) => b.href === '/more/commissions')
-  const wantCommissions = await confirm('show the commissions button?', fresh || hasCommissions)
+  // the commissions button only makes sense once there's a page for it to open
+  const hasPage = fs.existsSync(path.join(root, 'content', 'pages', 'commissions.md'))
+  const hasButton = config.home.buttons.some((b) => b.href === '/more/commissions')
   config.home.buttons = config.home.buttons.filter((b) => b.href !== '/more/commissions')
-  if (wantCommissions) config.home.buttons.unshift({ label: 'commissions', icon: 'briefcase', href: '/more/commissions' })
+  if (hasPage && (await confirm('show a commissions button on the home page?', fresh || hasButton))) {
+    config.home.buttons.unshift({ label: 'commissions', icon: 'briefcase', href: '/more/commissions' })
+  }
 
   // socials
   heading(6, total, 'links')
@@ -363,6 +392,7 @@ async function main() {
   )
 
   fs.writeFileSync(configPath, JSON.stringify(config, null, 2) + '\n')
+  cleanMedia(config)
   writeEnv({ LASTFM_API_KEY: '', PORT: '3000', ...env })
 
   console.log(`\n${good('saved')} ${dim('site.config.json and .env')}`)

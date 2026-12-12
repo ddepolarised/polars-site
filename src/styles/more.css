@@ -8,6 +8,10 @@
   gap: 10px;
 }
 
+.tiles > .empty {
+  grid-column: 1 / -1;
+}
+
 .tile-link {
   position: relative;
   display: flex;

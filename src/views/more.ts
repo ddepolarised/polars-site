@@ -11,23 +11,24 @@ export const moreView: View = async (root, { signal }) => {
     <section class="more">
       <header class="page-head rise" style="--i: 0">
         <h1>more</h1>
-        <p>everything else that didn't fit anywhere</p>
+        ${getSite().subtitles.more ? `<p>${esc(getSite().subtitles.more)}</p>` : ''}
       </header>
       <div class="tiles"></div>
     </section>
   `
 
+  const tiles = root.querySelector('.tiles')!
   let pages: PageMeta[]
   try {
     pages = await apiCached<PageMeta[]>('/pages', 60_000)
   } catch {
-    pages = []
+    if (!signal.aborted) tiles.innerHTML = `<p class="empty">couldn't load this page</p>`
+    return
   }
   if (signal.aborted) return
 
-  const tiles = root.querySelector('.tiles')!
   if (!pages.length) {
-    tiles.innerHTML = `<p class="empty">add pages as markdown files in <code>content/pages</code></p>`
+    tiles.innerHTML = `<p class="empty">nothing here yet</p>`
     return
   }
 

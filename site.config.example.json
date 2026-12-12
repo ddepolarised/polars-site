@@ -1,19 +1,13 @@
 {
   "profile": {
-    "name": "your name",
-    "handle": "yourhandle",
-    "bio": "write a couple of lines about yourself here. run setup.bat to fill this in.",
+    "name": "",
+    "handle": "",
+    "bio": "",
     "avatar": "",
     "favicon": ""
   },
   "home": {
-    "buttons": [
-      {
-        "label": "commissions",
-        "icon": "briefcase",
-        "href": "/more/commissions"
-      }
-    ],
+    "buttons": [],
     "timezone": "Europe/London",
     "hour12": false,
     "views": false
@@ -28,6 +22,10 @@
     "spotifyFromDiscord": true
   },
   "socials": [],
+  "subtitles": {
+    "journal": "",
+    "more": ""
+  },
   "theme": {
     "preset": "lilac",
     "colors": [

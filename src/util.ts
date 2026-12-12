@@ -21,11 +21,13 @@ export function compact(n: number): string {
     [1e6, 'm'],
     [1e3, 'k']
   ] as const
-  for (const [size, suffix] of units) {
-    if (n >= size) {
-      const value = n / size
-      return `${value >= 100 ? Math.round(value) : value.toFixed(1).replace(/\.0$/, '')}${suffix}`
-    }
+  for (const [i, [size, suffix]] of units.entries()) {
+    if (n < size) continue
+    const value = n / size
+    const text = value >= 100 ? String(Math.round(value)) : value.toFixed(1).replace(/\.0$/, '')
+    // 999950 would round to "1000k", show it as "1m" instead
+    if (Number(text) >= 1000 && i > 0) return `1${units[i - 1][1]}`
+    return `${text}${suffix}`
   }
   return String(n)
 }

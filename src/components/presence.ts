@@ -38,7 +38,11 @@ export function watchPresence(
   signal: AbortSignal,
   update: (status: keyof typeof labels, label: string, user: LanyardUser['discord_user']) => void
 ) {
+  let ticked = false
+
   const tick = async () => {
+    if (ticked && document.hidden) return
+    ticked = true
     const data = await fetchPresence(userId)
     if (!data || signal.aborted) return
     update(data.discord_status, labels[data.discord_status], data.discord_user)

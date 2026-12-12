@@ -19,14 +19,17 @@ const aliases = {
   'ts': 'typescript',
   'postgres': 'postgresql',
   'golang': 'go',
+  'vue': 'vuedotjs',
   'csharp': 'dotnet',
-  'c#': 'dotnet',
-  'c++': 'cplusplus',
   'tailwind': 'tailwindcss'
 }
 
 export function iconSvg(name) {
-  const key = String(name).toLowerCase()
-  const slug = aliases[key] ?? key.replace(/\./g, 'dot').replace(/\+/g, 'plus').replace(/[^a-z0-9]/g, '')
+  const raw = String(name).toLowerCase()
+  if (raw === 'c#') return bySlug.get('dotnet')?.svg ?? fallback
+
+  // "Next JS", "next.js" and "nextjs" should all land on the same icon
+  const plain = raw.replace(/[\s.]+js$/, 'js').replace(/\s+/g, '')
+  const slug = aliases[plain] ?? plain.replace(/\./g, 'dot').replace(/\+/g, 'plus').replace(/[^a-z0-9]/g, '')
   return bySlug.get(slug)?.svg ?? fallback
 }

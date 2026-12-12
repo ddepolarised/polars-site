@@ -12,31 +12,52 @@ marked.use({ gfm: true })
 
 const slugPattern = /^[a-z0-9][a-z0-9-]*$/
 
+// gray-matter can run javascript frontmatter, which a markdown file has no business doing
+const noJs = () => {
+  throw new Error('javascript frontmatter is turned off')
+}
+const matterOptions = { engines: { js: noJs, javascript: noJs } }
+
 function readMinutes(text) {
   const words = text.trim().split(/\s+/).length
   return Math.max(1, Math.round(words / 220))
 }
 
+// frontmatter dates should be plain yyyy-mm-dd. yaml turns those into utc midnight
 function toDateString(value) {
   if (!value) return null
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10)
   const date = value instanceof Date ? value : new Date(value)
   return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10)
 }
 
+const isDraft = (data) => data.draft === true || data.draft === 'true'
+
+function toList(value) {
+  if (Array.isArray(value)) return value.map(String)
+  return value ? [String(value)] : []
+}
+
 async function markdownFiles(dir) {
+  let names
   try {
-    const names = await fs.readdir(dir)
-    return names.filter((name) => name.endsWith('.md'))
+    names = await fs.readdir(dir)
   } catch {
     return []
   }
+  return names.filter((name) => {
+    if (!name.endsWith('.md')) return false
+    if (slugPattern.test(name.slice(0, -3))) return true
+    console.warn(`skipping ${name}, file names can only use lowercase letters, numbers and dashes`)
+    return false
+  })
 }
 
 async function readMarkdown(dir, slug) {
   if (!slugPattern.test(slug)) return null
   try {
     const raw = await fs.readFile(path.join(dir, `${slug}.md`), 'utf8')
-    return matter(raw)
+    return matter(raw, matterOptions)
   } catch {
     return null
   }
@@ -59,7 +80,7 @@ function postMeta(slug, { data, content }) {
     summary: data.summary ?? '',
     date: toDateString(data.date),
     cover: data.cover ?? null,
-    tags: data.tags ?? [],
+    tags: toList(data.tags),
     minutes: readMinutes(content)
   }
 }
@@ -70,7 +91,7 @@ export async function journal() {
     files.map(async (file) => {
       const slug = file.slice(0, -3)
       const doc = await readMarkdown(journalDir, slug)
-      return doc && !doc.data.draft ? postMeta(slug, doc) : null
+      return doc && !isDraft(doc.data) ? postMeta(slug, doc) : null
     })
   )
   return posts
@@ -80,7 +101,7 @@ export async function journal() {
 
 export async function post(slug) {
   const doc = await readMarkdown(journalDir, slug)
-  if (!doc || doc.data.draft) return null
+  if (!doc || isDraft(doc.data)) return null
   return { ...postMeta(slug, doc), html: await marked.parse(doc.content) }
 }
 
@@ -91,7 +112,7 @@ function pageMeta(slug, data) {
     subtitle: data.subtitle ?? '',
     icon: data.icon ?? 'sparkles',
     wide: Boolean(data.wide),
-    order: data.order ?? 99,
+    order: Number.isFinite(Number(data.order)) ? Number(data.order) : 99,
     socials: Boolean(data.socials)
   }
 }
@@ -102,7 +123,7 @@ export async function pages() {
     files.map(async (file) => {
       const slug = file.slice(0, -3)
       const doc = await readMarkdown(pagesDir, slug)
-      return doc ? pageMeta(slug, doc.data) : null
+      return doc && !isDraft(doc.data) ? pageMeta(slug, doc.data) : null
     })
   )
   return list.filter(Boolean).sort((a, b) => a.order - b.order)
@@ -110,6 +131,6 @@ export async function pages() {
 
 export async function page(slug) {
   const doc = await readMarkdown(pagesDir, slug)
-  if (!doc) return null
+  if (!doc || isDraft(doc.data)) return null
   return { ...pageMeta(slug, doc.data), html: await marked.parse(doc.content) }
 }

@@ -2,6 +2,7 @@ import { ApiError, apiCached } from '../api'
 import { icon } from '../icons'
 import type { View } from '../router'
 import type { Post, PostMeta } from '../types'
+import { getSite } from '../site'
 import { esc, formatDate } from '../util'
 
 // posts without a cover get a little generated title card instead
@@ -23,23 +24,24 @@ export const journalView: View = async (root, { signal }) => {
     <section class="journal">
       <header class="page-head rise" style="--i: 0">
         <h1>journal</h1>
-        <p>notes on things i've built, broken and rebuilt</p>
+        ${getSite().subtitles.journal ? `<p>${esc(getSite().subtitles.journal)}</p>` : ''}
       </header>
       <div class="post-list"><div class="post-row card skeleton"></div><div class="post-row card skeleton"></div></div>
     </section>
   `
 
+  const list = root.querySelector('.post-list')!
   let posts: PostMeta[]
   try {
     posts = await apiCached<PostMeta[]>('/journal', 60_000)
   } catch {
-    posts = []
+    if (!signal.aborted) list.innerHTML = `<p class="empty">couldn't load the journal</p>`
+    return
   }
   if (signal.aborted) return
 
-  const list = root.querySelector('.post-list')!
   if (!posts.length) {
-    list.innerHTML = `<p class="empty">nothing written yet. drop a markdown file in <code>content/journal</code></p>`
+    list.innerHTML = `<p class="empty">nothing here yet</p>`
     return
   }
 

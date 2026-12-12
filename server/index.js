@@ -17,8 +17,23 @@ const app = express()
 const server = http.createServer(app)
 
 app.disable('x-powered-by')
-// believe x-forwarded-for only from a proxy on this machine, like nginx or caddy
-app.set('trust proxy', 'loopback')
+// by default only believe x-forwarded-for from a proxy on this machine, like nginx or caddy
+// behind something else (a host's load balancer, cloudflare) set TRUST_PROXY in .env
+const trustProxy = process.env.TRUST_PROXY
+app.set('trust proxy', !trustProxy ? 'loopback' : /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy === 'true' || trustProxy)
+
+if (!dev) {
+  app.use((req, res, next) => {
+    res.set({
+      'content-security-policy':
+        "default-src 'self'; img-src 'self' https: data:; connect-src 'self' https://api.lanyard.rest; " +
+        "style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'strict-origin-when-cross-origin'
+    })
+    next()
+  })
+}
 
 // wraps async handlers so a thrown error turns into a json response
 const route = (handler) => async (req, res) => {
@@ -28,9 +43,10 @@ const route = (handler) => async (req, res) => {
     if (result === null) return res.status(404).json({ error: 'not found' })
     res.json(result)
   } catch (err) {
-    const status = err instanceof MusicError ? 502 : 500
     console.error(`[${req.method} ${req.path}]`, err.message)
-    res.status(status).json({ error: err.message })
+    // music errors are written to be shown, anything else might leak file paths
+    if (err instanceof MusicError) res.status(502).json({ error: err.message })
+    else res.status(500).json({ error: 'something went wrong' })
   }
 }
 
@@ -41,7 +57,15 @@ api.use((req, res, next) => {
   next()
 })
 
-api.get('/site', route(() => ({ ...publicConfig(), music: musicInfo() })))
+api.get('/site', route(async () => {
+  const [projects, posts, pages] = await Promise.all([content.projects(), content.journal(), content.pages()])
+  return {
+    ...publicConfig(),
+    music: musicInfo(),
+    // tabs with nothing in them get hidden from the nav
+    sections: { projects: projects.length > 0, journal: posts.length > 0, more: pages.length > 0 }
+  }
+}))
 
 // express turns a null response into a 404, so wrap it
 api.get('/music/now', route(async () => ({ track: await nowPlaying() })))
@@ -112,7 +136,7 @@ if (dev) {
 
 // everything else is a page in the app
 app.use(async (req, res, next) => {
-  if (req.method !== 'GET' || path.extname(req.path)) return next()
+  if ((req.method !== 'GET' && req.method !== 'HEAD') || path.extname(req.path)) return next()
   try {
     res.type('html').set('cache-control', 'no-cache').send(await renderIndex(req.originalUrl))
   } catch (err) {
@@ -120,7 +144,22 @@ app.use(async (req, res, next) => {
   }
 })
 
-server.listen(port, () => {
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err)
+  // express marks its own errors, like a url it can't decode, with a 4xx status
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500
+  if (status === 500) console.error(`[${req.method} ${req.path}]`, err.message)
+  res.status(status).type('text').send(status === 500 ? 'something went wrong' : 'bad request')
+})
+
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') console.error(`\n  port ${port} is already in use. close whatever is using it or pick another port in setup.bat\n`)
+  else console.error(err)
+  process.exit(1)
+})
+
+// the dev server can read any file in the project, so keep it off the network
+server.listen(port, dev ? '127.0.0.1' : undefined, () => {
   const url = `http://localhost:${port}`
   console.log(`\n  biolink running at ${url}${dev ? ' (dev)' : ''}`)
   const music = musicInfo()

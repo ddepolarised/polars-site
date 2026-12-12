@@ -6,3 +6,7 @@ site.config.json
 *.log
 .DS_Store
 Thumbs.db
+
+# your own images stay on your machine
+content/media/*
+!content/media/.gitkeep

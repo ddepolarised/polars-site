@@ -5,7 +5,10 @@ export async function cached(key, ttlSeconds, load) {
   const hit = store.get(key)
   const now = Date.now()
 
-  if (hit && hit.expires > now) return hit.value
+  if (hit && hit.expires > now) {
+    if (hit.error) throw hit.error
+    return hit.value
+  }
 
   if (hit?.pending) return hit.pending
 
@@ -20,7 +23,8 @@ export async function cached(key, ttlSeconds, load) {
         store.set(key, { value: hit.value, expires: Date.now() + 15_000 })
         return hit.value
       }
-      store.delete(key)
+      // remember the failure for a bit so a broken api isn't hammered on every request
+      store.set(key, { error: err, expires: Date.now() + 15_000 })
       throw err
     })
 

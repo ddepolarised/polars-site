@@ -38,12 +38,12 @@ export const homeView: View = (root, { signal }) => {
           <span class="status" hidden></span>
         </div>
         <div>
-          <h1 class="name">${esc(profile.name)}</h1>
+          <h1 class="name">${esc(profile.name || profile.handle)}</h1>
           ${profile.handle ? `<p class="handle">@${esc(profile.handle)}</p>` : ''}
         </div>
       </header>
 
-      <p class="bio rise" style="--i: 1">${esc(profile.bio)}</p>
+      ${profile.bio ? `<p class="bio rise" style="--i: 1">${esc(profile.bio)}</p>` : ''}
 
       <div class="home-actions rise" style="--i: 2">
         ${home.buttons
@@ -103,8 +103,16 @@ export const homeView: View = (root, { signal }) => {
       if (profile.avatar === 'discord' && !avatar.querySelector('img')) {
         const src = discordAvatar(user)
         if (src) {
-          avatar.querySelector('.avatar-initials')?.remove()
-          avatar.insertAdjacentHTML('afterbegin', `<img src="${esc(src)}" alt="" />`)
+          const initials = avatar.querySelector('.avatar-initials')
+          const img = new Image()
+          img.alt = ''
+          img.src = src
+          // if discord's cdn has an old avatar cached, go back to the initials
+          img.addEventListener('error', () => {
+            img.replaceWith(initials ?? '')
+          })
+          initials?.replaceWith(img)
+          if (!initials) avatar.prepend(img)
         }
       }
     })

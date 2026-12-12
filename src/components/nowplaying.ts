@@ -43,7 +43,10 @@ function cardHtml(track: Track) {
 }
 
 export function mountNowPlaying(card: HTMLElement, signal: AbortSignal) {
+  let shown = ''
+
   const load = async () => {
+    if (shown && document.hidden) return
     try {
       const { track } = await api<{ track: Track | null }>('/music/now')
       if (signal.aborted) return
@@ -52,9 +55,13 @@ export function mountNowPlaying(card: HTMLElement, signal: AbortSignal) {
         return
       }
       card.hidden = false
+      // rebuilding the same card would restart the spinning record, so only do it when something changed
+      const html = cardHtml(track)
+      if (html === shown) return
+      shown = html
       card.classList.remove('is-loading')
       card.classList.toggle('is-playing', track.nowPlaying)
-      card.innerHTML = cardHtml(track)
+      card.innerHTML = html
       card.setAttribute('aria-label', `${track.nowPlaying ? 'listening to' : 'last played'} ${track.title} by ${track.artist}`)
     } catch {
       if (!signal.aborted && card.classList.contains('is-loading')) card.hidden = true

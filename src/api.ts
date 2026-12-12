@@ -23,6 +23,8 @@ export function apiCached<T>(path: string, maxAgeMs = 30_000): Promise<T> {
 
   const value = api<T>(path)
   memo.set(path, { at: Date.now(), value })
-  value.catch(() => memo.delete(path))
+  value.catch(() => {
+    if (memo.get(path)?.value === value) memo.delete(path)
+  })
   return value
 }
