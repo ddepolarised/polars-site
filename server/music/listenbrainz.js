@@ -3,7 +3,8 @@ import { albumImage, artistImage, trackImage } from './artwork.js'
 import { MusicError, getJson, safeUrl } from './shared.js'
 
 // https://listenbrainz.readthedocs.io/en/latest/users/api/
-// reading public listens needs no key at all
+// reading public listens needs no key, but a user token (listenbrainz.org/settings) can be set
+// as LISTENBRAINZ_TOKEN in .env. requests with one seem to get the browser check less often
 
 const API = 'https://api.listenbrainz.org/1'
 
@@ -26,8 +27,32 @@ const rangeLabels = {
   all_time: 'all time'
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+// one request at a time with a gap between them. bursts are what set off
+// metabrainz's "verifying your browser" page, so keep it slow and steady
+let queue = Promise.resolve()
+const GAP = 400
+
+function fetchQueued(path) {
+  const token = process.env.LISTENBRAINZ_TOKEN?.trim()
+  const run = queue.then(async () => {
+    const result = await getJson(`${API}${path}`, token ? { headers: { authorization: `Token ${token}` } } : {})
+    await sleep(GAP)
+    return result
+  })
+  queue = run.catch(() => {})
+  return run
+}
+
 async function call(path) {
-  const { status, body } = await getJson(`${API}${path}`)
+  let { status, body } = await fetchQueued(path)
+  // a 200 that isn't json is the browser check page. wait a moment and try once more
+  if (status === 200 && !body) {
+    await sleep(3000)
+    ;({ status, body } = await fetchQueued(path))
+  }
+  if (status === 200 && !body) throw new MusicError('listenbrainz is busy right now, try again in a few minutes')
   if (status === 204) return null
   if (status === 404) throw new MusicError('listenbrainz couldn\'t find that user')
   if (status === 429) throw new MusicError('listenbrainz is rate limiting us, try again in a bit')
@@ -112,7 +137,7 @@ export const listenbrainz = {
 
   recent(username, limit) {
     const user = encodeURIComponent(username)
-    return cached(`lb:recent:${username}:${limit}`, 20, async () => {
+    return cached(`lb:recent:${username}:${limit}`, 60, async () => {
       const [playing, history] = await Promise.all([
         call(`/user/${user}/playing-now`),
         call(`/user/${user}/listens?count=${limit}`)
@@ -130,7 +155,8 @@ export const listenbrainz = {
       const payload = await call(`/stats/user/${user}/${path}?range=all_time&count=1`)
       return payload?.[key] ?? 0
     }
-    return cached(`lb:stats:${username}`, 1800, async () => {
+    // stats only change about once a day, no point asking more than every few hours
+    return cached(`lb:stats:${username}`, 6 * 3600, async () => {
       const [streams, tracks, albums, artists] = await Promise.all([
         call(`/user/${user}/listen-count`).then((payload) => payload?.count ?? 0),
         total('recordings', 'total_recording_count'),
@@ -146,7 +172,7 @@ export const listenbrainz = {
     const user = encodeURIComponent(username)
     const chain = ranges[period] ?? ranges.month
 
-    return cached(`lb:top:${username}:${type}:${period}`, 1800, async () => {
+    return cached(`lb:top:${username}:${type}:${period}`, 6 * 3600, async () => {
       for (const range of chain) {
         const payload = await call(`/stats/user/${user}/${spec.path}?range=${range}&count=4`)
         const list = payload ? spec.list(payload) ?? [] : []

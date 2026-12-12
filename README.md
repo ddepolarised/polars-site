@@ -25,7 +25,7 @@ The site runs on http://localhost:3000 unless you picked a different port.
 | what | where |
 | --- | --- |
 | name, bio, avatar, colours, links | `site.config.json` (made by setup) |
-| port, and a last.fm key if you use one | `.env` (made by setup, never commit this) |
+| port, plus a listenbrainz token or last.fm key if you use one | `.env` (made by setup, never commit this) |
 | projects | `content/projects.json` (create it) |
 | journal posts | `content/journal/*.md` |
 | pages under "more" | `content/pages/*.md` |
@@ -109,6 +109,8 @@ The music tab and the now playing card use [listenbrainz](https://listenbrainz.o
 Top lists come from listenbrainz's stats, which update about once a day. Early in a month there might not be any yet, so the site falls back to last month or this year and says so in the caption. Setup lets you pick which period the top lists cover (`week`, `month`, `year` or `all_time` as `music.period`). On a brand new account the stats can take a day or so to show up at all.
 
 Choose "none" in setup if you don't want music at all and the tab disappears.
+
+Every so often listenbrainz puts a "verifying your browser" check in front of its api and some requests get that page instead of data. The site spaces its requests out, holds on to what it already has and tries again later, so usually you won't notice. If it keeps happening, add your listenbrainz token in setup (you'll find it at https://listenbrainz.org/settings/). It's optional, it only gets sent to listenbrainz, and the site never uses it to change anything on your account.
 
 If spotify is connected to your discord, the now playing card also checks [lanyard](https://github.com/Phineas/lanyard) and shows what's on the moment it starts. Turn that off with `"spotifyFromDiscord": false` in the `music` section of `site.config.json`.
 

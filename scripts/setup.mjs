@@ -130,11 +130,14 @@ async function checkLastfm(username, key) {
   }
 }
 
-async function checkListenbrainz(username) {
+async function checkListenbrainz(username, token) {
   try {
     const url = `https://api.listenbrainz.org/1/user/${encodeURIComponent(username)}/listen-count`
-    const res = await fetch(url, { signal: AbortSignal.timeout(8000) })
+    const headers = token ? { authorization: `Token ${token}` } : {}
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) })
     if (res.status === 404) return { ok: false, message: 'no listenbrainz user with that name' }
+    // sometimes listenbrainz answers with a "verifying your browser" page instead of data
+    if (!res.headers.get('content-type')?.includes('json')) return { ok: true, listens: null }
     const body = await res.json()
     return { ok: true, listens: body.payload?.count ?? 0 }
   } catch (err) {
@@ -142,7 +145,6 @@ async function checkListenbrainz(username) {
   }
 }
 
-// copies a file into content/media as name.ext, clearing out older versions with other extensions
 // copies a file into content/media under a fresh name so browsers don't show a cached old one
 // older copies are only removed once the config is saved, see cleanMedia
 function copyMedia(file, name, allowed) {
@@ -260,11 +262,21 @@ async function main() {
     hint('  or import your last.fm history at https://listenbrainz.org/settings/import/')
     hint('  or use any scrobbler app that supports listenbrainz')
 
+    hint('a token is optional. it makes listenbrainz less likely to block the site with a browser check')
+    hint('find yours at https://listenbrainz.org/settings/')
+    const token = await ask('listenbrainz token', env.LISTENBRAINZ_TOKEN ? mask(env.LISTENBRAINZ_TOKEN) : '')
+    if (!token) env.LISTENBRAINZ_TOKEN = ''
+    else if (token !== mask(env.LISTENBRAINZ_TOKEN)) env.LISTENBRAINZ_TOKEN = token
+
     while (true) {
       const username = await ask('listenbrainz username', config.music.username, (v) => (v ? null : 'you need a username'))
       process.stdout.write(dim('  checking with listenbrainz... '))
-      const result = await checkListenbrainz(username)
+      const result = await checkListenbrainz(username, env.LISTENBRAINZ_TOKEN)
       config.music.username = username
+      if (result.ok && result.listens === null) {
+        console.log(warn('listenbrainz is busy so i couldn\'t check, saving it anyway'))
+        break
+      }
       if (result.ok) {
         console.log(good(`found you, ${result.listens.toLocaleString('en')} listens so far`))
         break
@@ -393,7 +405,7 @@ async function main() {
 
   fs.writeFileSync(configPath, JSON.stringify(config, null, 2) + '\n')
   cleanMedia(config)
-  writeEnv({ LASTFM_API_KEY: '', PORT: '3000', ...env })
+  writeEnv({ LISTENBRAINZ_TOKEN: '', LASTFM_API_KEY: '', PORT: '3000', ...env })
 
   console.log(`\n${good('saved')} ${dim('site.config.json and .env')}`)
   console.log(dim('  everything else (projects, journal posts, pages) lives in the content folder'))
