@@ -1,0 +1,28 @@
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number
+  ) {
+    super(message)
+  }
+}
+
+export async function api<T>(path: string): Promise<T> {
+  const res = await fetch(`/api${path}`)
+  const body = await res.json().catch(() => null)
+  if (!res.ok) throw new ApiError(body?.error ?? `request failed (${res.status})`, res.status)
+  return body as T
+}
+
+// small client side cache so switching tabs back and forth feels instant
+const memo = new Map<string, { at: number; value: Promise<unknown> }>()
+
+export function apiCached<T>(path: string, maxAgeMs = 30_000): Promise<T> {
+  const hit = memo.get(path)
+  if (hit && Date.now() - hit.at < maxAgeMs) return hit.value as Promise<T>
+
+  const value = api<T>(path)
+  memo.set(path, { at: Date.now(), value })
+  value.catch(() => memo.delete(path))
+  return value
+}

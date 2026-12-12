@@ -1,0 +1,113 @@
+.more {
+  padding-top: 8vh;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.tile-link {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 200px;
+  padding: 20px;
+  overflow: hidden;
+  transition:
+    transform 0.3s var(--ease),
+    background 0.3s;
+}
+
+.tile-link.is-wide {
+  grid-column: span 2;
+  min-height: 88px;
+}
+
+.tile-link:hover {
+  background: var(--surface-hover);
+  transform: translateY(-2px);
+}
+
+.tile-link strong {
+  position: relative;
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+
+.tile-link > span:not(.tile-art) {
+  position: relative;
+  font-size: 12.5px;
+  color: var(--ink-faint);
+}
+
+.tile-art {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  font-size: 120px;
+  color: var(--accent);
+  opacity: 0.16;
+  transition:
+    transform 0.5s var(--ease),
+    opacity 0.3s;
+}
+
+.tile-link.is-wide .tile-art {
+  top: -10px;
+  right: 6px;
+  font-size: 92px;
+}
+
+.tile-link:hover .tile-art {
+  opacity: 0.28;
+  transform: rotate(-8deg) scale(1.05);
+}
+
+.tile-icon {
+  stroke-width: 1.6;
+}
+
+.social-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.social-list a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  transition:
+    transform 0.25s var(--ease),
+    background 0.25s;
+}
+
+.social-list a:hover {
+  background: var(--surface-hover);
+  transform: translateX(2px);
+}
+
+.social-list .icon,
+.social-list .brand {
+  font-size: 17px;
+  color: var(--accent);
+}
+
+.social-list .icon-end {
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--ink-faint);
+}
+
+@media (max-width: 480px) {
+  .tile-link {
+    min-height: 150px;
+  }
+}
