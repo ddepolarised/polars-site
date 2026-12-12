@@ -29,6 +29,7 @@ import {
   Star,
   X
 } from 'lucide-static'
+import { base } from './paths'
 
 const icons: Record<string, string> = {
   'arrow-left': ArrowLeft,
@@ -72,6 +73,6 @@ export function icon(name: string, className = 'icon'): string {
 
 // brand icons come from the server so we don't ship all of simple-icons to the browser
 export function brand(name: string): string {
-  const url = `/api/icon/${encodeURIComponent(name)}.svg`
+  const url = `${base}/api/icon/${encodeURIComponent(name)}.svg`
   return `<span class="brand" style="--src: url('${url}')" aria-hidden="true"></span>`
 }

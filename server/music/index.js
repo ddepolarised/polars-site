@@ -49,6 +49,7 @@ export function musicInfo() {
   return {
     enabled: Boolean(service),
     nowPlaying: Boolean(service || spotifyId),
+    spotify: Boolean(spotifyId),
     service: service?.name ?? null,
     profileUrl: service?.profileUrl(username) ?? null,
     periodLabel: service?.periodLabel(period) ?? null

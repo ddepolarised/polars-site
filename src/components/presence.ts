@@ -1,9 +1,14 @@
 // discord status through lanyard (https://github.com/Phineas/lanyard)
 // you have to be in their discord server for it to see you
 
+import { getSite } from '../site'
+import type { Track } from '../types'
+
 interface LanyardUser {
   discord_status: 'online' | 'idle' | 'dnd' | 'offline'
   discord_user: { id: string; avatar: string | null }
+  listening_to_spotify?: boolean
+  spotify?: { song?: string; artist?: string; album?: string; album_art_url?: string; track_id?: string } | null
 }
 
 const labels = {
@@ -25,6 +30,24 @@ async function fetchPresence(userId: string): Promise<LanyardUser | null> {
     last = { at: Date.now(), data: null }
   }
   return last.data
+}
+
+// the static build has no server to ask what's playing, so it checks lanyard from the browser
+export async function spotifyNow(): Promise<Track | null> {
+  const { discord, music } = getSite()
+  if (!music.spotify || !discord.userId) return null
+  const data = await fetchPresence(discord.userId)
+  const spotify = data?.listening_to_spotify ? data.spotify : null
+  if (!spotify) return null
+  return {
+    title: spotify.song ?? 'unknown track',
+    artist: (spotify.artist ?? '').replaceAll('; ', ', '),
+    album: spotify.album || null,
+    image: spotify.album_art_url ?? null,
+    url: spotify.track_id ? `https://open.spotify.com/track/${spotify.track_id}` : 'https://open.spotify.com',
+    nowPlaying: true,
+    playedAt: null
+  }
 }
 
 export function discordAvatar(user: LanyardUser['discord_user']) {

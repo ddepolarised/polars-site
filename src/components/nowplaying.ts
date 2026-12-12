@@ -1,4 +1,6 @@
 import { api } from '../api'
+import { isStatic } from '../paths'
+import { spotifyNow } from './presence'
 import { icon } from '../icons'
 import type { Track } from '../types'
 import { esc, timeAgo } from '../util'
@@ -48,7 +50,8 @@ export function mountNowPlaying(card: HTMLElement, signal: AbortSignal) {
   const load = async () => {
     if (shown && document.hidden) return
     try {
-      const { track } = await api<{ track: Track | null }>('/music/now')
+      let { track } = await api<{ track: Track | null }>('/music/now')
+      if (isStatic) track = (await spotifyNow()) ?? track
       if (signal.aborted) return
       if (!track) {
         card.hidden = true

@@ -10,7 +10,8 @@
     "build": "vite build",
     "start": "node server/index.js",
     "setup": "node scripts/setup.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:static": "node scripts/build-static.mjs"
   },
   "engines": {
     "node": ">=22"

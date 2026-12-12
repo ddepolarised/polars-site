@@ -48,6 +48,23 @@ Setup can also give the site its own tab icon. Point it at an `.ico`, `.png` or 
 
 There's an optional view counter that sits next to the clock. Each visitor counts once a day and the total is saved in `data/views.json`. To tell visitors apart it keeps a hash of their ip in memory for the day, and that never touches the disk. Behind nginx or caddy on the same machine the real visitor ip comes through on its own. Behind anything else, like a host's load balancer or cloudflare, set `TRUST_PROXY` in `.env` to the number of proxies in front of the site (usually `1`).
 
+## Hosting on github pages
+
+You can put the site on github pages for free, so it stays up without your pc being on. Pages can't run the node server, so a github action builds the whole site as plain files instead. It runs whenever you push and every half hour after that, which is how often the music tab updates. Spotify's now playing still shows live, straight from lanyard. The view counter needs the server, so it's off there.
+
+Once, from the project folder (you need the [github cli](https://cli.github.com) and to be logged in):
+
+```sh
+gh api -X POST repos/{owner}/{repo}/pages -f build_type=workflow
+gh variable set SITE_CONFIG < site.config.json
+```
+
+The first line turns pages on for the repo and the second hands it your settings, since `site.config.json` never gets committed. Run the second one again whenever you change your settings. If you use a listenbrainz token, add it as a secret too with `gh secret set LISTENBRAINZ_TOKEN` and paste it when it asks.
+
+Push and the site shows up at `https://<your username>.github.io/<repo name>/` a minute or two later. Github turns off the half hourly runs if the repo goes 60 days without a commit, and the actions tab has a button to switch them back on.
+
+Images in `content/media` aren't committed, so on pages use links for your avatar and tab icon, or `discord` for the avatar.
+
 ## Colours
 
 There are a few presets in setup (lilac, sakura, ocean, mint, sunset, midnight) or you can pick your own. In `site.config.json`:

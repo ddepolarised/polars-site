@@ -13,6 +13,7 @@ import { applyTheme } from './theme'
 import { addRoute, onNavigate, setFallback, startRouter } from './router'
 import { renderNav } from './components/nav'
 import { setSite } from './site'
+import { watchLinks } from './paths'
 import { loadViews } from './components/views'
 import { homeView } from './views/home'
 import { musicView } from './views/music'
@@ -40,6 +41,7 @@ async function boot() {
   const title = site.profile.name && site.profile.handle ? `${site.profile.name} (@${site.profile.handle})` : name
   onNavigate(() => (document.title = title))
 
+  watchLinks(document.body)
   renderNav(nav)
 
   // count the visit whichever page someone lands on

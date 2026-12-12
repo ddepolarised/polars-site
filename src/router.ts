@@ -1,3 +1,4 @@
+import { base, toAppPath } from './paths'
 import { reducedMotion, sleep } from './util'
 
 export interface ViewContext {
@@ -96,10 +97,11 @@ function rememberScroll() {
 
 export function navigate(href: string) {
   const url = new URL(href, location.origin)
-  if (url.pathname === location.pathname && url.search === location.search) return
+  const path = toAppPath(url.pathname)
+  if (path === toAppPath(location.pathname) && url.search === location.search) return
   rememberScroll()
-  history.pushState(null, '', url)
-  render(url.pathname, true)
+  history.pushState(null, '', base + (path === '/' && base ? '/' : path) + url.search + url.hash)
+  render(path, true)
 }
 
 export function startRouter(root: HTMLElement) {
@@ -112,7 +114,8 @@ export function startRouter(root: HTMLElement) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     if (link.target || link.hasAttribute('download') || link.origin !== location.origin) return
     // files and the api should load normally
-    if (/^\/(api|media)\//.test(link.pathname) || /\.\w+$/.test(link.pathname)) return
+    const path = toAppPath(link.pathname)
+    if (/^\/(api|media)\//.test(path) || /\.\w+$/.test(path)) return
     // a #link on the same page is left to the browser
     if (link.hash && link.pathname === location.pathname && link.search === location.search) return
 
@@ -120,6 +123,6 @@ export function startRouter(root: HTMLElement) {
     navigate(link.href)
   })
 
-  window.addEventListener('popstate', () => render(location.pathname, true, history.state?.scroll ?? 0))
-  render(location.pathname, false)
+  window.addEventListener('popstate', () => render(toAppPath(location.pathname), true, history.state?.scroll ?? 0))
+  render(toAppPath(location.pathname), false)
 }

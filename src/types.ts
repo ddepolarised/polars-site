@@ -36,6 +36,7 @@ export interface Site {
   music: {
     enabled: boolean
     nowPlaying: boolean
+    spotify: boolean
     service: string | null
     profileUrl: string | null
     periodLabel: string | null

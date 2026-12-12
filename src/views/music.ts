@@ -6,6 +6,8 @@ import type { MusicOverview, TopItem, TopList, Track } from '../types'
 import { $, compact, esc, timeAgo } from '../util'
 import { bars, cover } from '../components/nowplaying'
 import { openLightbox } from '../components/lightbox'
+import { isStatic } from '../paths'
+import { spotifyNow } from '../components/presence'
 
 type TopType = 'albums' | 'artists' | 'tracks'
 
@@ -152,7 +154,12 @@ export const musicView: View = async (root, { signal }) => {
     if (loaded && document.hidden) return
     try {
       const data = await api<MusicOverview>('/music/overview')
+      const live = isStatic ? await spotifyNow() : null
       if (signal.aborted) return
+      if (live) {
+        data.now = live
+        data.recent = [live, ...data.recent.filter((track) => !track.nowPlaying && track.title !== live.title)].slice(0, 10)
+      }
       if (data.now) hero.innerHTML = heroHtml(data.now)
       else hero.innerHTML = '<p class="empty">nothing played yet</p>'
       $('.music-stats', root)!.innerHTML = statsHtml(data.stats)
