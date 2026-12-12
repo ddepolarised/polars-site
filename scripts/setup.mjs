@@ -1,0 +1,304 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import readline from 'node:readline'
+import { styleText } from 'node:util'
+import { themes } from './themes.mjs'
+
+const root = path.resolve(import.meta.dirname, '..')
+const configPath = path.join(root, 'site.config.json')
+const examplePath = path.join(root, 'site.config.example.json')
+const envPath = path.join(root, '.env')
+const mediaDir = path.join(root, 'content', 'media')
+
+const rl = readline.createInterface({ input: process.stdin, output: process.stdout })
+
+// queue lines ourselves so pasted or piped answers don't get dropped
+const pending = []
+const waiting = []
+let inputClosed = false
+
+rl.on('line', (line) => {
+  const resolve = waiting.shift()
+  if (resolve) resolve(line)
+  else pending.push(line)
+})
+
+rl.on('close', () => {
+  inputClosed = true
+  waiting.splice(0).forEach((resolve) => resolve(null))
+})
+
+rl.on('SIGINT', () => {
+  console.log('\n\nstopped, nothing was saved')
+  process.exit(1)
+})
+
+async function question(text) {
+  process.stdout.write(text)
+  const line = pending.length ? pending.shift() : inputClosed ? null : await new Promise((resolve) => waiting.push(resolve))
+  if (line === null) {
+    console.log('\n\ninput ended early, nothing was saved')
+    process.exit(1)
+  }
+  if (!process.stdin.isTTY) process.stdout.write(`${line}\n`)
+  return line
+}
+
+const dim = (text) => styleText('dim', text)
+const accent = (text) => styleText('magenta', text)
+const bold = (text) => styleText('bold', text)
+const warn = (text) => styleText('yellow', text)
+const good = (text) => styleText('green', text)
+
+function heading(step, total, title) {
+  console.log(`\n${accent(`[${step}/${total}]`)} ${bold(title)}`)
+}
+
+function hint(text) {
+  console.log(dim(`  ${text}`))
+}
+
+async function ask(label, fallback = '', validate) {
+  while (true) {
+    const suffix = fallback ? dim(` (${fallback})`) : ''
+    const answer = (await question(`  ${label}${suffix}: `)).trim()
+    const value = answer || fallback
+    if (!validate) return value
+    const problem = validate(value)
+    if (!problem) return value
+    console.log(warn(`  ${problem}`))
+  }
+}
+
+async function confirm(label, fallback = true) {
+  const answer = (await question(`  ${label} ${dim(fallback ? '(Y/n)' : '(y/N)')}: `)).trim().toLowerCase()
+  if (!answer) return fallback
+  return answer.startsWith('y')
+}
+
+function readEnv() {
+  if (!fs.existsSync(envPath)) return {}
+  const env = {}
+  for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+    const match = /^\s*([\w.]+)\s*=\s*(.*)\s*$/.exec(line)
+    if (match) env[match[1]] = match[2].replace(/^(['"])(.*)\1$/, '$2')
+  }
+  return env
+}
+
+function writeEnv(env) {
+  const lines = Object.entries(env).map(([key, value]) => `${key}=${value}`)
+  fs.writeFileSync(envPath, lines.join('\n') + '\n')
+}
+
+function mask(secret) {
+  if (!secret) return ''
+  return secret.length > 8 ? `${secret.slice(0, 4)}...${secret.slice(-4)}` : '****'
+}
+
+// dragging a file into the terminal wraps it in quotes
+function unquote(value) {
+  return value.replace(/^["']|["']$/g, '')
+}
+
+const isHex = (value) => /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value)
+const normaliseHex = (value) => (value.startsWith('#') ? value : `#${value}`).toLowerCase()
+
+async function checkLastfm(username, key) {
+  const query = new URLSearchParams({ method: 'user.getinfo', user: username, api_key: key, format: 'json' })
+  try {
+    const res = await fetch(`https://ws.audioscrobbler.com/2.0/?${query}`, { signal: AbortSignal.timeout(8000) })
+    const body = await res.json()
+    if (body.error) return { ok: false, message: body.message }
+    return { ok: true, plays: Number(body.user.playcount) }
+  } catch (err) {
+    return { ok: false, message: `couldn't reach last.fm (${err.message})` }
+  }
+}
+
+function copyAvatar(file) {
+  const ext = path.extname(file).toLowerCase()
+  if (!['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif'].includes(ext)) {
+    throw new Error('that file type isn\'t supported, use png, jpg, webp or gif')
+  }
+  fs.mkdirSync(mediaDir, { recursive: true })
+  const name = `avatar${ext}`
+  fs.copyFileSync(file, path.join(mediaDir, name))
+  return `/media/${name}`
+}
+
+const socialPrompts = [
+  { key: 'github', label: 'github', ask: 'github username', url: (v) => `https://github.com/${v}` },
+  { key: 'x', label: 'x', ask: 'x / twitter handle', url: (v) => `https://x.com/${v.replace(/^@/, '')}` },
+  { key: 'instagram', label: 'instagram', ask: 'instagram handle', url: (v) => `https://instagram.com/${v.replace(/^@/, '')}` },
+  { key: 'youtube', label: 'youtube', ask: 'youtube handle', url: (v) => `https://youtube.com/@${v.replace(/^@/, '')}` },
+  { key: 'twitch', label: 'twitch', ask: 'twitch username', url: (v) => `https://twitch.tv/${v}` },
+  { key: 'steam', label: 'steam', ask: 'steam profile link', url: (v) => v },
+  { key: 'spotify', label: 'spotify', ask: 'spotify profile link', url: (v) => v },
+  { key: 'mail', label: 'email', ask: 'email address', url: (v) => `mailto:${v}` }
+]
+
+async function main() {
+  const existing = fs.existsSync(configPath)
+  const config = JSON.parse(fs.readFileSync(existing ? configPath : examplePath, 'utf8'))
+  const example = JSON.parse(fs.readFileSync(examplePath, 'utf8'))
+  const env = readEnv()
+  const fresh = !existing
+  const total = 7
+
+  console.log(`\n${bold('biolink setup')}`)
+  console.log(dim(existing ? '  press enter to keep what\'s in brackets' : '  press enter to skip anything you don\'t want yet'))
+
+  // profile
+  heading(1, total, 'profile')
+  const blank = (value, placeholder) => (value === placeholder ? '' : value)
+  config.profile.name = await ask('display name', blank(config.profile.name, example.profile.name), (v) => (v ? null : 'you need a name'))
+  config.profile.handle = (await ask('handle, without the @', blank(config.profile.handle, example.profile.handle))).replace(/^@/, '')
+  config.profile.bio = await ask('short bio', blank(config.profile.bio, example.profile.bio))
+
+  hint('avatar can be an image link, a file on your pc, "discord" to use your discord pfp, or blank for initials')
+  while (true) {
+    const answer = unquote(await ask('avatar', config.profile.avatar))
+    if (answer && fs.existsSync(answer) && fs.statSync(answer).isFile()) {
+      try {
+        config.profile.avatar = copyAvatar(answer)
+        console.log(good(`  copied to content/media`))
+        break
+      } catch (err) {
+        console.log(warn(`  ${err.message}`))
+        continue
+      }
+    }
+    if (answer && !/^(https?:\/\/|\/|discord$)/.test(answer)) {
+      console.log(warn('  that doesn\'t look like a link or a file that exists'))
+      continue
+    }
+    config.profile.avatar = answer
+    break
+  }
+
+  // discord
+  heading(2, total, 'discord status')
+  hint('shows a little online / idle / dnd dot on your avatar')
+  hint('you need to join discord.gg/lanyard for this to work, then grab your user id')
+  hint('(settings > advanced > developer mode, then right click yourself > copy user id)')
+  config.discord.userId = await ask('discord user id, blank to skip', config.discord.userId, (v) =>
+    !v || /^\d{17,20}$/.test(v) ? null : 'that should be a 17 to 20 digit number'
+  )
+
+  // last.fm
+  heading(3, total, 'last.fm')
+  hint('powers the music tab and the now playing card')
+  hint('get an api key at https://www.last.fm/api/account/create (any name and description works)')
+  config.lastfm.username = await ask('last.fm username, blank to skip', config.lastfm.username)
+
+  if (config.lastfm.username) {
+    while (true) {
+      const current = env.LASTFM_API_KEY
+      const answer = await ask('api key', current ? `keep ${mask(current)}` : '', (v) =>
+        v ? null : 'the music tab needs a key'
+      )
+      const key = answer.startsWith('keep ') ? current : answer
+
+      process.stdout.write(dim('  checking with last.fm... '))
+      const result = await checkLastfm(config.lastfm.username, key)
+      if (result.ok) {
+        console.log(good(`looks good, ${result.plays.toLocaleString('en')} scrobbles`))
+        env.LASTFM_API_KEY = key
+        break
+      }
+      console.log(warn(result.message))
+      if (!(await confirm('try again?'))) {
+        env.LASTFM_API_KEY = key
+        break
+      }
+    }
+  }
+
+  // theme
+  heading(4, total, 'colours')
+  const names = Object.keys(themes)
+  names.forEach((name, i) => console.log(`  ${accent(String(i + 1))}  ${themes[name].label}`))
+  console.log(`  ${accent(String(names.length + 1))}  custom`)
+
+  const currentIndex = names.indexOf(config.theme.preset)
+  const pick = await ask(
+    'pick one',
+    String(currentIndex === -1 ? names.length + 1 : currentIndex + 1),
+    (v) => (Number(v) >= 1 && Number(v) <= names.length + 1 ? null : `pick a number from 1 to ${names.length + 1}`)
+  )
+  const chosen = names[Number(pick) - 1]
+
+  if (chosen) {
+    config.theme = { ...config.theme, preset: chosen, colors: [...themes[chosen].colors], accent: themes[chosen].accent }
+  } else {
+    hint('four hex colours for the background gradient, lightest first, e.g. #ffffff')
+    const colors = []
+    for (let i = 0; i < 4; i++) {
+      const value = await ask(`colour ${i + 1}`, config.theme.colors[i], (v) => (isHex(v) ? null : 'that isn\'t a hex colour'))
+      colors.push(normaliseHex(value))
+    }
+    const accentColor = await ask('accent colour for buttons and highlights', config.theme.accent, (v) =>
+      isHex(v) ? null : 'that isn\'t a hex colour'
+    )
+    config.theme = { ...config.theme, preset: 'custom', colors, accent: normaliseHex(accentColor) }
+  }
+  config.theme.motion = await confirm('animate the background?', config.theme.motion !== false)
+
+  // home page
+  heading(5, total, 'home page')
+  const detected = Intl.DateTimeFormat().resolvedOptions().timeZone
+  config.home.timezone = await ask('timezone for the clock', fresh ? detected : config.home.timezone, (v) => {
+    try {
+      new Intl.DateTimeFormat('en', { timeZone: v })
+      return null
+    } catch {
+      return 'not a timezone i know, try something like Europe/London or America/New_York'
+    }
+  })
+  config.home.hour12 = !(await confirm('24 hour clock?', !config.home.hour12))
+
+  const hasCommissions = config.home.buttons.some((b) => b.href === '/more/commissions')
+  const wantCommissions = await confirm('show the commissions button?', fresh || hasCommissions)
+  config.home.buttons = config.home.buttons.filter((b) => b.href !== '/more/commissions')
+  if (wantCommissions) config.home.buttons.unshift({ label: 'commissions', icon: 'briefcase', href: '/more/commissions' })
+
+  // socials
+  heading(6, total, 'links')
+  let keepLinks = false
+  if (config.socials.length) {
+    console.log(dim(`  you have ${config.socials.map((s) => s.label).join(', ')}`))
+    keepLinks = await confirm('keep these and skip this step?')
+  }
+  if (!keepLinks) {
+    hint('these show up as icons on the home page and on the contact page. blank skips one')
+    const socials = []
+    for (const social of socialPrompts) {
+      const value = await ask(social.ask)
+      if (value) socials.push({ label: social.label, url: /^https?:\/\//.test(value) ? value : social.url(value), icon: social.key })
+    }
+    if (config.discord.userId && (await confirm('add a link to your discord profile?'))) {
+      socials.push({ label: 'discord', url: `https://discord.com/users/${config.discord.userId}`, icon: 'discord' })
+    }
+    config.socials = socials
+  }
+
+  // server
+  heading(7, total, 'server')
+  env.PORT = await ask('port to run on', env.PORT || '3000', (v) =>
+    /^\d+$/.test(v) && Number(v) > 0 && Number(v) < 65536 ? null : 'that\'s not a valid port'
+  )
+
+  fs.writeFileSync(configPath, JSON.stringify(config, null, 2) + '\n')
+  writeEnv({ LASTFM_API_KEY: '', PORT: '3000', ...env })
+
+  console.log(`\n${good('saved')} ${dim('site.config.json and .env')}`)
+  console.log(dim('  everything else (projects, journal posts, pages) lives in the content folder'))
+  console.log(dim('  run setup.bat again whenever you want to change any of this\n'))
+}
+
+try {
+  await main()
+} finally {
+  rl.close()
+}
