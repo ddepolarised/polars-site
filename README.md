@@ -1,12 +1,12 @@
 # biolink
 
-A small personal site with your profile, what you're listening to on last.fm, a projects carousel, a journal and a few extra pages. Runs on node, no database.
+A small personal site with your profile, what you're listening to, a projects carousel, a journal and a few extra pages. Runs on node, no database.
 
 ## Getting started
 
 You need [node.js](https://nodejs.org) 22 or newer.
 
-On windows, double click `setup.bat`. It installs everything, then asks you a few questions (name, bio, last.fm, colours and so on) and offers to start the site when it's done. After that use `start.bat` to run it.
+On windows, double click `setup.bat`. It installs everything, then asks you a few questions (name, bio, music, colours and so on) and offers to start the site when it's done. After that use `start.bat` to run it.
 
 On mac or linux:
 
@@ -25,7 +25,7 @@ The site runs on http://localhost:3000 unless you picked a different port.
 | what | where |
 | --- | --- |
 | name, bio, avatar, colours, links | `site.config.json` (made by setup) |
-| last.fm api key and port | `.env` (made by setup, never commit this) |
+| port, and a last.fm key if you use one | `.env` (made by setup, never commit this) |
 | projects | `content/projects.json` |
 | journal posts | `content/journal/*.md` |
 | pages under "more" | `content/pages/*.md` |
@@ -84,6 +84,16 @@ Each project in `content/projects.json` can have:
 ```
 
 Only `name` is required. The first two stats always show and the rest go behind a "show more stats" button. Tags get an icon automatically if [simple icons](https://simpleicons.org) has one.
+
+## Music
+
+The music tab and the now playing card use [listenbrainz](https://listenbrainz.org) by default. It's free and only needs your username. To get your listening into it you can connect spotify in its settings, import your last.fm history, or use any scrobbler that supports it.
+
+Top lists come from listenbrainz's stats, which update about once a day. Early in a month there might not be any yet, so the site falls back to last month or this year and says so in the caption.
+
+If spotify is connected to your discord, the now playing card also checks [lanyard](https://github.com/Phineas/lanyard) and shows what's on the moment it starts. Turn that off with `"spotifyFromDiscord": false` in the `music` section of `site.config.json`.
+
+Last.fm still works if you'd rather use it, but since december 2026 their api keys need a last.fm pro subscription. Pick it in setup and it'll ask for your key.
 
 ## Discord status
 
